@@ -10,6 +10,10 @@ export function Header({ user }: { user?: { name: string; email: string; title: 
       </Link>
       {user && (
         <div className="flex items-center gap-3 text-sm">
+          <nav className="flex items-center gap-3" aria-label="Main">
+            <Link href="/" className="text-slate-600 hover:text-blue-700">Chat</Link>
+            <Link href="/queue" className="text-slate-600 hover:text-blue-700" data-testid="nav-queue">My queue</Link>
+          </nav>
           <span className="text-slate-700" data-testid="current-user">
             {user.email}
             {user.title && <span className="text-slate-400"> · {user.title}</span>}

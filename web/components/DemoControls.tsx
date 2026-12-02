@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 const SERVERS = ["servicenow", "jira", "sharepoint", "history"] as const;
+const SLIP = { key: "PORT-4821", to: "8.3.0" } as const;
 type Health = {
   sources: { reachable: boolean; body: { status?: string; servers?: Record<string, string> } | null };
   agent: { reachable: boolean; body: unknown };
@@ -14,6 +15,7 @@ export function DemoControls() {
   const [health, setHealth] = useState<Health | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [slipped, setSlipped] = useState<boolean | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -21,6 +23,13 @@ export function DemoControls() {
       setHealth(await res.json());
     } catch {
       setHealth(null);
+    }
+    try {
+      const res = await fetch("/api/admin/jira", { cache: "no-store" });
+      const b = await res.json();
+      if (res.ok) setSlipped(Array.isArray(b?.modified) && b.modified.includes(SLIP.key));
+    } catch {
+      /* optional */
     }
   }, []);
 
@@ -44,6 +53,26 @@ export function DemoControls() {
         throw new Error(b?.error?.message ?? `Failed (${res.status})`);
       }
       await refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // Demo: let the PORT-4821 fix slip to 8.3.0 so My queue shows "Changed since you watched".
+  async function slip(reset: boolean) {
+    setBusy("jira-slip");
+    setErr(null);
+    try {
+      const res = await fetch(`/api/admin/jira/${SLIP.key}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reset ? { reset: true } : { fix_versions: [SLIP.to] }),
+      });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(b?.error?.message ?? `Failed (${res.status})`);
+      setSlipped(Boolean(b?.modified));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Failed");
     } finally {
@@ -101,6 +130,14 @@ export function DemoControls() {
               );
             })}
           </ul>
+          <div className="flex items-center justify-between border-t border-slate-100 pt-2" data-testid="demo-jira-slip">
+            <span className="text-slate-700">
+              {SLIP.key} fix {slipped ? <b className="text-amber-700">moved to {SLIP.to}</b> : <span className="text-slate-400">as seeded</span>}
+            </span>
+            <button type="button" className="btn-xs" disabled={busy !== null} onClick={() => slip(Boolean(slipped))}>
+              {slipped ? "Reset" : `Move to ${SLIP.to}`}
+            </button>
+          </div>
           {err && <p className="text-red-600">{err}</p>}
         </div>
       )}

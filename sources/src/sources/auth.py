@@ -8,8 +8,9 @@ from dataclasses import dataclass
 import jwt
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-# Paths that do not need a user token. /admin/state uses X-Admin-Token instead.
+# Paths that do not need a user token. /admin/* (demo controls) uses X-Admin-Token instead.
 PUBLIC_PATHS = {"/health", "/admin/state"}
+PUBLIC_PREFIXES = ("/admin/",)
 
 
 class Unauthorized(Exception):
@@ -72,7 +73,8 @@ class BearerAuthMiddleware:
         self.secret = secret
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["path"].rstrip("/") in PUBLIC_PATHS:
+        path = scope.get("path", "").rstrip("/") if scope["type"] == "http" else ""
+        if scope["type"] != "http" or path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
             await self.app(scope, receive, send)
             return
         header = None

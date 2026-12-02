@@ -20,6 +20,7 @@ import { Card } from "@/components/answer/Card";
 import { DraftCard } from "@/components/answer/DraftCard";
 import { LinkBadge, postReview, ReviewButtons, type ReviewFn } from "@/components/answer/EngineeringCard";
 import { Cites, CitedText, evidenceHref, useEvidence } from "@/components/citations";
+import { WatchButton } from "@/components/WatchButton";
 import type { Evidence } from "@/lib/types";
 
 const cites = z.array(z.number().int()).describe("Evidence numbers n backing this item (state.evidence[n-1])").default([]);
@@ -221,6 +222,7 @@ function IssueCard(p: Props<typeof issueCardProps> & { onReviewLink?: (args: z.i
         {p.fix_version && <span>· fix in {p.fix_version}</span>}
         {p.release_date && <span>· release {p.release_date}</span>}
         {canReview && <ReviewButtons linkId={p.link_id!} onReview={review} />}
+        {issueKey && <WatchButton issueKey={issueKey} />}
       </div>
     </Card>
   );

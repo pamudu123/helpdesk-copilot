@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Header } from "@/components/Header";
+import { WatchButton } from "@/components/WatchButton";
 import { getSession } from "@/lib/auth/session";
 import { sourcesFetch } from "@/lib/upstream";
 
@@ -86,6 +87,13 @@ export default async function RecordPage({ params }: { params: Promise<{ source:
     );
   }
   const data = (await res.json()) as RecordResponse;
+  // Jira issues can be watched (CONTRACTS §8b); know whether this user already watches it.
+  let watching = false;
+  if (source === "jira") {
+    const w = await sourcesFetch("/watches", { bearer: `Bearer ${session.token}` });
+    const items = w?.ok ? ((await w.json()) as { items?: { issue_key: string }[] }).items ?? [] : [];
+    watching = items.some((i) => i.issue_key === data.id);
+  }
   const rec: Dict = data.record ?? {};
   const description = rec.description ?? rec.short_description;
 
@@ -99,6 +107,11 @@ export default async function RecordPage({ params }: { params: Promise<{ source:
             {data.id} <span className="font-normal text-slate-600">— {data.title}</span>
           </h1>
           {data.updated_at && <p className="text-xs text-slate-500">Updated {fmt(data.updated_at)}</p>}
+          {source === "jira" && (
+            <div className="mt-2">
+              <WatchButton issueKey={data.id} initialWatching={watching} />
+            </div>
+          )}
         </div>
 
         {data.record_type === "document" ? (
