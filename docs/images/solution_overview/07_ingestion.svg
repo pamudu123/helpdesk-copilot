@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1010" height="270" viewBox="0 0 1010 270"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><rect x="15" y="85" width="160" height="64" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="95.0" y="114.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#111">Source systems</text>
+<text x="95.0" y="132.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="middle" fill="#444">ServiceNow · Jira · SP</text>
+<rect x="205" y="85" width="150" height="64" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="280.0" y="114.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#111">Copy out</text>
+<text x="280.0" y="132.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="middle" fill="#444">small batches, off-peak</text>
+<rect x="385" y="85" width="150" height="64" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="460.0" y="114.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#111">Clean up</text>
+<text x="460.0" y="132.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="middle" fill="#444">duplicates · categories</text>
+<rect x="565" y="85" width="140" height="64" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="635.0" y="114.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#111">Hide personal</text>
+<text x="635.0" y="132.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="middle" fill="#444">data</text>
+<rect x="745" y="20" width="120" height="52" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="805.0" y="51.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#111">Split + index</text>
+<rect x="745" y="110" width="120" height="52" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="805.0" y="141.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#111">Key facts</text>
+<rect x="745" y="200" width="120" height="52" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="805.0" y="231.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#111">Find links</text>
+<rect x="885" y="20" width="115" height="52" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="942.5" y="50.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#111">Search index</text>
+<path d="M885,113 L885,157 A57.5,8 0 0 0 1000,157 L1000,113" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<ellipse cx="942.5" cy="113" rx="57.5" ry="8" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="942.5" y="143.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#111">Database</text>
+<polyline points="175,117 205,117" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="355,117 385,117" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="535,117 565,117" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="705,105 725,105 725,46 745,46" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="705,130 725,130 725,136 745,136" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="460,149 460,226 745,226" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="865,46 885,46" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="865,136 885,136" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="865,226 942,226 942,165" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/></svg>

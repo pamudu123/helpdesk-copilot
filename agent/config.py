@@ -62,6 +62,8 @@ class Settings:
     host: str = "127.0.0.1"
     port: int = 8000
     cors_origins: list[str] = field(default_factory=list)
+    quick_path: bool = True  # route simple questions to the fast model (router.py)
+    quick_max_model_calls: int = 4
 
     @staticmethod
     def from_env() -> "Settings":
@@ -79,6 +81,8 @@ class Settings:
             subagent_tool_call_limit=_int("SUBAGENT_TOOL_CALL_LIMIT", 15),
             model_call_limit=_int("AGENT_MODEL_CALL_LIMIT", 25),
             mcp_timeout_s=float(os.environ.get("MCP_TIMEOUT_S", "") or 30),
+            quick_path=_flag(os.environ.get("QUICK_PATH"), True),
+            quick_max_model_calls=_int("QUICK_MAX_MODEL_CALLS", 4),
             checkpointer=os.environ.get("AGENT_CHECKPOINTER", "postgres"),
             host=os.environ.get("AGENT_HOST", "127.0.0.1"),
             port=_int("AGENT_PORT", 8000),

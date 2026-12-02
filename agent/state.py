@@ -3,7 +3,7 @@
 - `use_history` is the only key the UI may write.
 - `progress`, `sources_status`, `evidence` are output-only (OmitFromInput): the client cannot
   inject evidence into the register through RunAgentInput.state.
-- `candidates` and `owner_sub` are private (never in input or output schemas, never streamed).
+- `candidates`, `owner_sub` and `route` are private (never in input or output schemas, never streamed).
 - No credential is ever stored in state.
 """
 from __future__ import annotations
@@ -24,6 +24,8 @@ class CaseIntelState(DeepAgentState):
     evidence: NotRequired[Annotated[list[dict[str, Any]], OmitFromInput, evidence_reducer]]
     candidates: NotRequired[Annotated[dict[str, Any], PrivateStateAttr, candidates_reducer]]
     owner_sub: NotRequired[Annotated[str, PrivateStateAttr]]
+    # quick/deep routing for the current turn (router.py); private, never streamed
+    route: NotRequired[Annotated[dict[str, Any], PrivateStateAttr]]
 
 
 # Keys streamed to the UI in STATE_SNAPSHOT events.

@@ -40,6 +40,16 @@ body {
   height: 100%;
 }
 
+/* One reply in the chat (components/ChatTurns.tsx). Suggested follow-ups belong to the latest
+   answer only: once the user asks anything else, older pills are hidden. */
+/* !important: the pills set display: flex inline. */
+.ci-turn[data-latest="false"] [data-a2ui-follow-up] {
+  display: none !important;
+}
+.ci-turn-time {
+  @apply mt-1 mb-2 text-xs text-slate-400 tabular-nums;
+}
+
 .doc-markdown h1 { @apply mt-3 mb-2 text-lg font-semibold; }
 .doc-markdown h2 { @apply mt-3 mb-1.5 text-base font-semibold; }
 .doc-markdown h3 { @apply mt-2 mb-1 font-semibold; }

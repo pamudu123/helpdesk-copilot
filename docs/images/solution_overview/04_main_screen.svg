@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="540" viewBox="0 0 900 540"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><rect x="10" y="10" width="880" height="520" rx="10" fill="#fff" stroke="#222" stroke-width="1.6"/>
+<path d="M10,20 a10,10 0 0 1 10,-10 h860 a10,10 0 0 1 10,10 v32 h-880 z" fill="#e9e9e9" stroke="#222" stroke-width="1.6"/>
+<text x="30" y="37" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="15" font-weight="700" text-anchor="start" fill="#111">Case Intelligence</text>
+<text x="870" y="37" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">priya@aurelion  ·  History ▾</text>
+<line x1="600" y1="52" x2="600" y2="470" stroke="#222" stroke-width="1.2"/>
+<rect x="30" y="68" width="150" height="28" rx="14" fill="#e9e9e9"/>
+<text x="105" y="87" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="600" text-anchor="middle" fill="#111">You: CS0012345</text>
+<rect x="30" y="108" width="550" height="70" rx="6" fill="#fff" stroke="#555" stroke-width="1.1"/>
+<rect x="30" y="108" width="550" height="24" rx="6" fill="#f0f0f0"/>
+<line x1="30" y1="132" x2="580" y2="132" stroke="#555" stroke-width="1"/>
+<text x="42" y="125" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#444">CASE SUMMARY</text>
+<text x="42" y="152" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">CS0012345 · P2 · In progress · SLA 3h left</text>
+<text x="568" y="152" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="600" text-anchor="end" fill="#444">[1]</text>
+<text x="42" y="171" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">Northwind · Portal 8.2 · Sign-in fails after session expiry</text>
+<rect x="30" y="188" width="550" height="89" rx="6" fill="#fff" stroke="#555" stroke-width="1.1"/>
+<rect x="30" y="188" width="550" height="24" rx="6" fill="#f0f0f0"/>
+<line x1="30" y1="212" x2="580" y2="212" stroke="#555" stroke-width="1"/>
+<text x="42" y="205" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#444">TIMELINE</text>
+<text x="42" y="232" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">12 Nov   Opened by customer, 40 users affected</text>
+<text x="568" y="232" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="600" text-anchor="end" fill="#444">[1]</text>
+<text x="42" y="251" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">12 Nov   Token configuration checked, no fault</text>
+<text x="568" y="251" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="600" text-anchor="end" fill="#444">[1]</text>
+<text x="42" y="270" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">13 Nov   Linked to BUG-4821</text>
+<text x="568" y="270" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="600" text-anchor="end" fill="#444">[2]</text>
+<rect x="30" y="287" width="550" height="70" rx="6" fill="#fff" stroke="#555" stroke-width="1.1"/>
+<rect x="30" y="287" width="550" height="24" rx="6" fill="#f0f0f0"/>
+<line x1="30" y1="311" x2="580" y2="311" stroke="#555" stroke-width="1"/>
+<text x="42" y="304" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#444">ENGINEERING</text>
+<text x="42" y="331" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">BUG-4821  Refresh token rejected after idle timeout</text>
+<text x="568" y="331" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="600" text-anchor="end" fill="#444">[2]</text>
+<text x="42" y="350" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">Confirmed link · fix coming in 8.2.3</text>
+<text x="30" y="382" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#444">Likely cause (a guess, with evidence)  ·  Next steps  ·  Gaps: none</text>
+<rect x="30" y="400" width="138" height="30" rx="5" fill="#fff" stroke="#222" stroke-width="1.1"/>
+<text x="99" y="420" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="600" text-anchor="middle" fill="#111">Similar cases</text>
+<rect x="180" y="400" width="138" height="30" rx="5" fill="#fff" stroke="#222" stroke-width="1.1"/>
+<text x="249" y="420" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="600" text-anchor="middle" fill="#111">Draft L3 summary</text>
+<rect x="330" y="400" width="138" height="30" rx="5" fill="#fff" stroke="#222" stroke-width="1.1"/>
+<text x="399" y="420" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="600" text-anchor="middle" fill="#111">Export</text>
+<text x="620" y="80" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#444">SOURCES</text>
+<circle cx="626" cy="98" r="5" fill="#222" stroke="#222"/>
+<text x="638" y="102" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">ServiceNow</text>
+<text x="870" y="102" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">live</text>
+<circle cx="626" cy="120" r="5" fill="#222" stroke="#222"/>
+<text x="638" y="124" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">Jira</text>
+<text x="870" y="124" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">live</text>
+<circle cx="626" cy="142" r="5" fill="#222" stroke="#222"/>
+<text x="638" y="146" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">SharePoint</text>
+<text x="870" y="146" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">live</text>
+<circle cx="626" cy="164" r="5" fill="#fff" stroke="#222"/>
+<text x="638" y="168" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">History index</text>
+<text x="870" y="168" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">on</text>
+<text x="620" y="205" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#444">EVIDENCE</text>
+<text x="620" y="228" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">[1] CS0012345</text>
+<text x="870" y="228" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">open ↗</text>
+<text x="620" y="250" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">[2] BUG-4821</text>
+<text x="870" y="250" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">open ↗</text>
+<text x="620" y="272" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">[3] Auth Runbook v3</text>
+<text x="870" y="272" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">open ↗</text>
+<text x="620" y="294" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">[4] CS0009876</text>
+<text x="870" y="294" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="end" fill="#444">open ↗</text>
+<text x="620" y="335" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#444">PROGRESS</text>
+<text x="620" y="358" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">✓  Case read</text>
+<text x="620" y="380" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">✓  Jira searched</text>
+<text x="620" y="402" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">✓  Documents searched</text>
+<text x="620" y="424" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#111">✓  Sources checked</text>
+<line x1="10" y1="470" x2="890" y2="470" stroke="#222" stroke-width="1.2"/>
+<rect x="30" y="482" width="740" height="34" rx="6" fill="#fff" stroke="#888"/>
+<text x="44" y="504" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#888" font-style="italic">Ask a follow-up…</text>
+<rect x="785" y="482" width="85" height="34" rx="6" fill="#222"/>
+<text x="827" y="504" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#fff">Send</text></svg>

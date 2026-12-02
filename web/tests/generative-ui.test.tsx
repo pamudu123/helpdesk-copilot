@@ -32,7 +32,6 @@ function renderNode(node: Node, extra: Record<string, unknown> = {}) {
   if (!parsed.value) throw new Error(`invalid props for ${node.component}: ${JSON.stringify(parsed.issues)}`);
   const bound = Object.fromEntries(Object.entries(def.selectors).map(([k, sel]) => [k, sel({}, raw)]));
   const props = { ...parsed.value, ...bound, ...extra };
-  delete (props as Record<string, unknown>).key; // React never passes "key" to a component
   const C = def.component as ComponentType<Record<string, unknown>>;
   return render(
     <EvidenceProvider evidence={fixtureEvidence}>
@@ -69,7 +68,7 @@ describe("case-intel catalogue", () => {
     expect(screen.getByText("[1]").getAttribute("href")).toBe("/records/servicenow/CS0012345");
   });
 
-  it("IssueCard gets its key through the bound prop and shows the link label", () => {
+  it("IssueCard links its issue_key and shows the link label", () => {
     renderNode(byName("IssueCard")[0]);
     expect(screen.getByText("PORT-4821").getAttribute("href")).toBe("/records/jira/PORT-4821");
     expect(screen.getByText("verified link")).toBeTruthy();

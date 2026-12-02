@@ -12,12 +12,14 @@ import {
 import "@copilotkit/react-core/v2/styles.css";
 import type { AbstractAgent } from "@ag-ui/client";
 import { useGenerativeUIFunction, type GenerativeUIChatSurfaceProps } from "@copilotkit/react-core/v2/generative-ui";
-import { Component, createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { caseUI } from "@/lib/generative-ui";
 import { traceAgent, type TraceEntry } from "@/lib/run-trace";
+import { lastUserId, trackTurnTimings, type TurnTimings } from "@/lib/turn-timing";
 import { askScopeParams, showAnswerParams } from "@/lib/schemas";
 import { AGENT_NAME, type AgentState, type Answer, type AskScopeArgs } from "@/lib/types";
 import { AnswerView } from "./answer/AnswerView";
+import { groupTurns, hideReasoning, TurnsContext } from "./ChatTurns";
 import { postReview } from "./answer/EngineeringCard";
 import { EvidenceProvider } from "./citations";
 import { ScopeForm } from "./ScopeForm";
@@ -212,6 +214,17 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
     return () => sub.unsubscribe();
   }, [agent]);
 
+  // Time taken per answer (shown under each reply), keyed by the user message of the turn.
+  const [timings, setTimings] = useState<TurnTimings>({});
+  useEffect(() => {
+    const sub = trackTurnTimings(agent, setTimings);
+    return () => sub.unsubscribe();
+  }, [agent]);
+  const turns = useMemo(
+    () => ({ timings, latestUserId: lastUserId(agent.messages ?? []), isRunning: agent.isRunning }),
+    [timings, agent.messages, agent.isRunning],
+  );
+
   const onToggleHistory = useCallback(
     (on: boolean) => agent.setState({ ...(agent.state ?? {}), use_history: on }),
     [agent],
@@ -250,13 +263,16 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
               </div>
             )}
             <div className="ci-chat min-h-0 flex-1">
+              <TurnsContext.Provider value={turns}>
               <CopilotChat
                 agentId={AGENT_NAME}
                 threadId={threadId}
                 labels={{ chatInputPlaceholder: "Type a case ID or ask a question…" }}
                 welcomeScreen={Welcome}
                 generativeUISurface={ChatSurface}
+                messageView={MESSAGE_VIEW}
               />
+              </TurnsContext.Provider>
             </div>
             {agent.isRunning && <ProgressFeed steps={state.progress} />}
           </section>
@@ -268,6 +284,9 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
     </SendContext.Provider>
   );
 }
+
+// Stable (module-level) so CopilotChat's memoized list shaping does not rerun on every render.
+const MESSAGE_VIEW = { transformMessages: hideReasoning, groupMessages: groupTurns };
 
 /** A2UI theme matching the app (slate text, blue accent, system font). */
 const A2UI_THEME = {

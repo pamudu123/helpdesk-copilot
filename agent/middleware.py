@@ -330,7 +330,8 @@ class CaseIntelMiddleware(AgentMiddleware):
                      else "OFF — do not mention or attempt history_* tools; rely on live source search and say similar-case recall is limited to keyword search."))
         if RENDER_UI in frontend:
             parts.append("Answer format: A2UI. End the turn with exactly ONE `render_ui` call (target \"chat\", a new "
-                         "surfaceId) composed per the answer composition rules, ending with `Gaps` then `FollowUp`. "
+                         "surfaceId) composed per the answer composition rules, ending with `Gaps` then `FollowUp` "
+                         "(greetings and small talk: one `Text` + `FollowUp`, no `Gaps`). "
                          "Do not call `show_answer` or `ask_scope`; ask for analytics scope with an A2UI `Form`.")
         elif "show_answer" in frontend:
             parts.append("Answer format: `render_ui` is not available in this client — call the frontend tool `show_answer` (once, last).")

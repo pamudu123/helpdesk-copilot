@@ -36,7 +36,7 @@ def comps(args: dict) -> dict[str, dict]:
 
 SUMMARY = {"id": "summary", "component": "CaseSummary", "number": "CS0012345", "priority": "P2", "state": "In Progress",
            "product": "Portal", "version": "8.2.1", "problem": "Signed out after expiry [1]", "cites": [1]}
-ISSUE = {"id": "eng", "component": "IssueCard", "key": "PORT-4821", "title": "Refresh token", "status": "In Review",
+ISSUE = {"id": "eng", "component": "IssueCard", "issue_key": "PORT-4821", "title": "Refresh token", "status": "In Review",
          "fix_version": "8.2.3", "link": "verified", "link_id": 7, "cites": [2]}
 GAPS = {"id": "gaps", "component": "Gaps", "items": []}
 FOLLOW = {"id": "follow", "component": "FollowUp", "items": [{"label": "Draft L3", "message": "Draft the L3 summary for CS0012345"}]}
@@ -83,6 +83,17 @@ def test_missing_gaps_with_nothing_removed_gets_empty_gaps():
     checked, _ = check_render_ui(surface(SUMMARY), EVIDENCE)
     c = comps(checked)
     assert c["gaps"]["items"] == [] and c["root"]["children"] == ["summary", "gaps"]
+
+
+def test_text_only_surface_gets_no_gaps():
+    # a greeting: no records or numbers shown, nothing removed -> no "No gaps" card
+    hello = {"id": "t", "component": "Text", "text": "Hi! Ask about a case."}
+    checked, _ = check_render_ui(surface(hello, FOLLOW), EVIDENCE)
+    c = comps(checked)
+    assert "gaps" not in c and c["root"]["children"] == ["t", "follow"]
+    # ...but a removed citation is still reported
+    checked, removed = check_render_ui(surface({**hello, "text": "See [9]"}, FOLLOW), EVIDENCE)
+    assert removed and any("[9]" in x for x in comps(checked)["gaps"]["items"])
 
 
 def test_links_are_relative_records_only():

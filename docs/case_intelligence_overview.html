@@ -1,0 +1,540 @@
+<title>Case Intelligence Chatbot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: single reading column, case-file header strip, section index chips; tables scroll in their own frames */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #172033;
+  --muted: #5a6478;
+  --line: #dfe3ea;
+  --accent: #2346b8;
+  --accent-soft: #e6ebfa;
+  --live: #1d7a55;
+  --live-soft: #e2f3ea;
+  --index: #8a5a12;
+  --index-soft: #f8eedb;
+  --warn: #a3361f;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1420; --surface: #171e2d; --fg: #e4e8f1; --muted: #9aa4b8; --line: #2a3346;
+    --accent: #8ea8ff; --accent-soft: #1f2a4a; --live: #5fd1a0; --live-soft: #15342a;
+    --index: #e8b866; --index-soft: #3a2c14; --warn: #ff8f78; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1420; --surface: #171e2d; --fg: #e4e8f1; --muted: #9aa4b8; --line: #2a3346;
+  --accent: #8ea8ff; --accent-soft: #1f2a4a; --live: #5fd1a0; --live-soft: #15342a;
+  --index: #e8b866; --index-soft: #3a2c14; --warn: #ff8f78; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15.5px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(1.9rem, 4.5vw, 2.7rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.45rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--font-mono); font-size: 0.9em; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+header.top { padding-top: 48px; display: flex; flex-direction: column; gap: 18px; }
+.filebar {
+  display: flex; flex-wrap: wrap; gap: 8px 18px; font-family: var(--font-mono); font-size: 12.5px;
+  color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em;
+}
+.filebar span b { color: var(--fg); font-weight: 500; }
+.lede { font-size: 1.12rem; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 12px; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px; }
+nav.toc a {
+  text-decoration: none; font-size: 13px; color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px;
+}
+nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+
+section { display: flex; flex-direction: column; gap: 18px; scroll-margin-top: 20px; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.sec-num { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; background: var(--bg); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.total td { font-weight: 600; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.stat .v { font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .k { font-size: 13px; color: var(--muted); }
+
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; letter-spacing: 0.02em; }
+.p0 { background: var(--accent); color: var(--surface); }
+.p1 { background: var(--accent-soft); color: var(--accent); }
+.p2 { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.live { background: var(--live-soft); color: var(--live); }
+.idx { background: var(--index-soft); color: var(--index); }
+
+.decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.decision .n { font-family: var(--font-mono); font-size: 12px; color: var(--accent); }
+.decision p { font-size: 14px; color: var(--muted); }
+
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+.figure pre.mermaid { margin: 0; background: transparent; text-align: center; }
+.caption { font-size: 13px; color: var(--muted); }
+
+/* bar chart */
+.bars { display: flex; flex-direction: column; gap: 7px; }
+.bar-row { display: grid; grid-template-columns: minmax(0, 210px) 1fr 34px; gap: 10px; align-items: center; font-size: 13.5px; }
+.bar-row .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-track { height: 14px; background: var(--bg); border-radius: 3px; position: relative; }
+.bar-fill { height: 100%; border-radius: 3px; }
+.bar-fill.p0 { background: var(--accent); }
+.bar-fill.p1 { background: var(--accent); opacity: 0.55; }
+.bar-fill.p2 { background: var(--muted); opacity: 0.45; border: 0; }
+.bar-row .val { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 12.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+/* cost stack */
+.stack { display: flex; height: 26px; border-radius: 4px; overflow: hidden; }
+.stack div { height: 100%; }
+.cost-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 20px; font-size: 13.5px; }
+.cost-list div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding: 3px 0; }
+.cost-list span:first-child i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+.cost-list span:last-child { font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 12.5px; }
+
+/* chat transcript */
+.chat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+.msg { display: grid; grid-template-columns: 78px 1fr; gap: 10px; }
+.msg .who { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; padding-top: 2px; }
+.msg.bot .who { color: var(--accent); }
+.msg .body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cite { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); }
+.tag { font-size: 12px; font-style: italic; color: var(--muted); }
+
+.callout { background: var(--accent-soft); border-radius: 8px; padding: 14px 16px; font-size: 14.5px; }
+.callout b { color: var(--accent); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.cols > * { min-width: 0; }
+
+footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+@media (max-width: 520px) {
+  .bar-row { grid-template-columns: minmax(0, 120px) 1fr 28px; }
+  .msg { grid-template-columns: 1fr; gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="wrap">
+
+<header class="top">
+  <div class="filebar">
+    <span><b>Aurelion Systems</b></span>
+    <span>Solution overview <b>v1.0</b></span>
+    <span>2 Dec 2026</span>
+    <span>Status: <b>design proposal</b></span>
+  </div>
+  <h1>Case Intelligence Chatbot</h1>
+  <p class="lede">Type a case ID or ask a question. Get one cited answer across ServiceNow, Jira and SharePoint, then keep asking.</p>
+  <p class="note">Short version of the Technical Solution Document v2. All figures are planning estimates; nothing has been built or benchmarked yet.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#decisions">Decisions</a><a href="#usecases">Use cases</a>
+    <a href="#ux">Experience</a><a href="#arch">Architecture</a><a href="#agent">Agent</a>
+    <a href="#data">Data</a><a href="#security">Security</a><a href="#quality">Quality</a>
+    <a href="#cost">Cost</a><a href="#plan">Delivery</a><a href="#risks">Risks</a>
+  </nav>
+</header>
+
+<!-- 1 -->
+<section id="problem">
+  <div class="sec-head"><span class="sec-num">01</span><h2>The problem and the answer</h2></div>
+  <div class="tbl"><table>
+    <tr><th>Problem</th><td>Customer history is split across <b>ServiceNow</b> (cases), <b>Jira</b> (engineering) and <b>SharePoint</b> (documents). Engineers search each one and join the results by hand.</td></tr>
+    <tr><th>Solution</th><td>A standalone, read-only chat app that returns one cited answer across all three systems and handles follow-up questions.</td></tr>
+    <tr><th>Users</th><td>Support engineers, L2/L3, team leads, customer success, management (about 250 people)</td></tr>
+    <tr><th>Not in v1</th><td>Writing back to sources · customer-facing use · training custom models</td></tr>
+  </table></div>
+  <div class="figure">
+<pre class="mermaid">
+flowchart LR
+    U[Engineer&lt;br/&gt;Entra ID sign-in] --> APP[Chat app]
+    APP --> AG[AI agent]
+    AG -->|1 · Live, user's own access| SRC[ServiceNow · Jira · SharePoint]
+    AG -->|2 · History and trends| IDX[3-year index + link table]
+    IDX -. confirmed live .-> SRC
+</pre>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="v">~$4,000</span><span class="k">run cost per month</span></div>
+    <div class="stat"><span class="v">$0.12</span><span class="k">per investigation</span></div>
+    <div class="stat"><span class="v">16,700 h</span><span class="k">engineer time saved per year (hypothesis: 10 min per case)</span></div>
+    <div class="stat"><span class="v">19 wks</span><span class="k">6 people to full production</span></div>
+  </div>
+  <p class="caption">Data in scope: 300,000 cases · 1.5 million notes · 150,000 Jira issues · 80,000 documents. One-off index build under US$2,000.</p>
+</section>
+
+<!-- 2 -->
+<section id="decisions">
+  <div class="sec-head"><span class="sec-num">02</span><h2>Three design decisions</h2></div>
+  <div class="decisions">
+    <div class="decision"><span class="n">DECISION 1</span><h3>Live retrieval first</h3><p>Read each source directly as the signed-in user. Answers stay current, each source enforces its own permissions, and little data is copied.</p></div>
+    <div class="decision"><span class="n">DECISION 2</span><h3>Index as a secondary path</h3><p>Switched on only when a measured gate says live search isn't enough. Needed for "seen this before?", cross-system trends and multi-hop links.</p></div>
+    <div class="decision"><span class="n">DECISION 3</span><h3>One agent with skills</h3><p>Every investigation crosses all three systems. Separate per-system agents would spend their time handing work to each other.</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="usecases">
+  <div class="sec-head"><span class="sec-num">03</span><h2>Use cases</h2></div>
+  <p>Each use case is scored 1–5 on business value, frequency, feasibility and low risk. Maximum score is 20.</p>
+  <div class="figure">
+    <div class="bars" role="img" aria-label="Use case priority scores">
+      <div class="bar-row"><span class="lbl">UC1 Case intelligence by ID</span><div class="bar-track"><div class="bar-fill p0" style="width:95%"></div></div><span class="val">19</span></div>
+      <div class="bar-row"><span class="lbl">UC2 Topic search</span><div class="bar-track"><div class="bar-fill p0" style="width:90%"></div></div><span class="val">18</span></div>
+      <div class="bar-row"><span class="lbl">UC3 Similar incidents</span><div class="bar-track"><div class="bar-fill p0" style="width:85%"></div></div><span class="val">17</span></div>
+      <div class="bar-row"><span class="lbl">UC4 Handover summary</span><div class="bar-track"><div class="bar-fill p1" style="width:80%"></div></div><span class="val">16</span></div>
+      <div class="bar-row"><span class="lbl">UC5 Resolution recommendation</span><div class="bar-track"><div class="bar-fill p1" style="width:75%"></div></div><span class="val">15</span></div>
+      <div class="bar-row"><span class="lbl">UC6 Trends and SLA</span><div class="bar-track"><div class="bar-fill p1" style="width:75%"></div></div><span class="val">15</span></div>
+      <div class="bar-row"><span class="lbl">UC7 Root cause</span><div class="bar-track"><div class="bar-fill p1" style="width:65%"></div></div><span class="val">13</span></div>
+      <div class="bar-row"><span class="lbl">UC8 Emerging issues</span><div class="bar-track"><div class="bar-fill p1" style="width:65%"></div></div><span class="val">13</span></div>
+      <div class="bar-row"><span class="lbl">UC9 Release impact</span><div class="bar-track"><div class="bar-fill p2" style="width:60%"></div></div><span class="val">12</span></div>
+      <div class="bar-row"><span class="lbl">UC10 Knowledge gaps</span><div class="bar-track"><div class="bar-fill p2" style="width:60%"></div></div><span class="val">12</span></div>
+      <div class="bar-row"><span class="lbl">UC11 Customer health</span><div class="bar-track"><div class="bar-fill p2" style="width:55%"></div></div><span class="val">11</span></div>
+      <div class="bar-row"><span class="lbl">UC12 Executive reporting</span><div class="bar-track"><div class="bar-fill p2" style="width:55%"></div></div><span class="val">11</span></div>
+    </div>
+    <div class="legend" style="margin-top:12px"><span><i style="background:var(--accent)"></i>P0 first release</span><span><i style="background:var(--accent);opacity:.55"></i>P1 next</span><span><i style="background:var(--muted);opacity:.45"></i>P2 wider roles</span></div>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>Priority</th><th>Use case</th><th>User</th><th>Data path</th></tr>
+    <tr><td><span class="pill p0">P0</span></td><td>UC1 Case intelligence by ID</td><td>Support engineer</td><td><span class="pill live">Live</span></td></tr>
+    <tr><td><span class="pill p0">P0</span></td><td>UC2 Topic and knowledge search</td><td>All teams</td><td><span class="pill live">Live</span></td></tr>
+    <tr><td><span class="pill p0">P0</span></td><td>UC3 Similar incident discovery</td><td>Support engineer</td><td><span class="pill live">Live</span> → <span class="pill idx">Index</span></td></tr>
+    <tr><td><span class="pill p1">P1</span></td><td>UC4 Handover and escalation summary</td><td>Support, L2/L3</td><td><span class="pill live">Live</span></td></tr>
+    <tr><td><span class="pill p1">P1</span></td><td>UC5 Resolution recommendation</td><td>Support engineer</td><td><span class="pill live">Live</span></td></tr>
+    <tr><td><span class="pill p1">P1</span></td><td>UC6 Incident trends and SLA</td><td>Team lead</td><td><span class="pill live">Live</span> + <span class="pill idx">Index</span></td></tr>
+    <tr><td><span class="pill p1">P1</span></td><td>UC7 Root cause investigation</td><td>L2/L3</td><td><span class="pill live">Live</span></td></tr>
+    <tr><td><span class="pill p1">P1</span></td><td>UC8 Duplicate and emerging issues</td><td>Team lead, L2/L3</td><td><span class="pill idx">Index</span></td></tr>
+    <tr><td><span class="pill p2">P2</span></td><td>UC9 Release impact</td><td>Engineering managers</td><td><span class="pill idx">Index</span></td></tr>
+    <tr><td><span class="pill p2">P2</span></td><td>UC10 Knowledge gaps and article drafts</td><td>Knowledge owners</td><td><span class="pill idx">Index</span></td></tr>
+    <tr><td><span class="pill p2">P2</span></td><td>UC11 Customer health</td><td>Customer success</td><td><span class="pill idx">Index</span></td></tr>
+    <tr><td><span class="pill p2">P2</span></td><td>UC12 Executive reporting</td><td>Management</td><td><span class="pill idx">Index</span></td></tr>
+  </table></div>
+  <p><b>Why this order.</b> P0 is what every engineer does on every case, and it runs on live data alone. P1 adds judgement and analytics once quality checks are proven. P2 serves fewer users and needs the index.</p>
+</section>
+
+<!-- 4 -->
+<section id="ux">
+  <div class="sec-head"><span class="sec-num">04</span><h2>The user experience</h2></div>
+  <h3>What a case ID returns</h3>
+  <p>Typing <code>CS0012345</code> always returns the same sections in the same order. An empty section says so and is never dropped.</p>
+  <div class="tbl"><table>
+    <tr><th>Section</th><th>Content</th><th>Rule</th></tr>
+    <tr><td>Summary</td><td>Status, priority, customer, version, SLA</td><td>Live record only</td></tr>
+    <tr><td>Timeline</td><td>Dated events from notes</td><td>Every line cited</td></tr>
+    <tr><td>Engineering</td><td>Linked Jira issues</td><td>Labelled <b>verified</b> or <b>inferred</b></td></tr>
+    <tr><td>Knowledge</td><td>Runbooks, release notes</td><td>Version it applies to</td></tr>
+    <tr><td>Similar cases</td><td>Past cases and the fix used</td><td>Other customers: technical fix only</td></tr>
+    <tr><td>Likely cause</td><td>Hypotheses with evidence for and against</td><td>Always labelled hypothesis</td></tr>
+    <tr><td>Next steps</td><td>Concrete actions</td><td>Each tied to evidence</td></tr>
+    <tr><td>Gaps</td><td>Sources down, no access, truncated</td><td><b>Always shown</b></td></tr>
+  </table></div>
+
+  <h3>Example conversation</h3>
+  <div class="chat">
+    <div class="msg"><span class="who">Engineer</span><div class="body"><span class="mono">CS0012345</span></div></div>
+    <div class="msg bot"><span class="who">Bot</span><div class="body">
+      <span><b>P2 · In progress</b> — Northwind, Portal 8.2. Sign-in fails after session expiry. SLA 3 h left. <span class="cite">[1]</span></span>
+      <span>Engineering: <span class="mono">BUG-4821</span>, fix in 8.2.3, <i>verified link</i> <span class="cite">[2]</span></span>
+      <span>Knowledge: Authentication Runbook v3 §4 has a workaround <span class="cite">[3]</span></span>
+      <span>Similar: 6 resolved cases, 5 fixed by the workaround <span class="cite">[4][5]</span></span>
+      <span>Gaps: none</span>
+    </div></div>
+    <div class="msg"><span class="who">Engineer</span><div class="body">when does that fix ship?</div></div>
+    <div class="msg bot"><span class="who">Bot</span><div class="body">
+      <span><span class="mono">BUG-4821</span> targets <b>8.2.3</b>, due 2 Dec. Still In Review, so the date isn't firm. <span class="cite">[2]</span></span>
+      <span class="tag">"That fix" resolved from the conversation; Jira re-read live.</span>
+    </div></div>
+  </div>
+
+  <h3>Behaviour rules</h3>
+  <div class="tbl"><table>
+    <tr><th>Situation</th><th>Behaviour</th></tr>
+    <tr><td>"How many…" / trends</td><td>Counts come from source aggregation, never from search results. Denominator shown.</td></tr>
+    <tr><td>No access to a record</td><td>Says so. Never switches to a more privileged identity.</td></tr>
+    <tr><td>A source is down</td><td>Answers with the others, lists the gap, offers retry.</td></tr>
+    <tr><td>Conflicting evidence</td><td>Shows both sides.</td></tr>
+    <tr><td>Follow-ups ("that bug")</td><td>Resolved from conversation memory; current facts re-read live.</td></tr>
+  </table></div>
+</section>
+
+<!-- 5 -->
+<section id="arch">
+  <div class="sec-head"><span class="sec-num">05</span><h2>Architecture</h2></div>
+  <div class="figure">
+<pre class="mermaid">
+flowchart TB
+    U[Users · Entra ID SSO + MFA] --> FE[Next.js + CopilotKit&lt;br/&gt;Azure Container Apps]
+    FE -->|AG-UI stream| AG
+    subgraph F[Microsoft Foundry]
+        AG[Hosted agent&lt;br/&gt;Deep Agents + LangGraph]
+        M[Models]
+        TB[Toolbox · approved tools]
+    end
+    AG --> M
+    AG --> TB
+    TB -->|user's token| SRC[ServiceNow · Jira · SharePoint]
+    subgraph S[Secondary path]
+        IDX[Azure AI Search]
+        PGF[(PostgreSQL · facts + links)]
+    end
+    AG --> IDX
+    AG --> PGF
+    AG --> PGS[(PostgreSQL · chat state)]
+    ING[Ingestion jobs] --> IDX
+    ING --> PGF
+</pre>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>Layer</th><th>Technology</th></tr>
+    <tr><td>Frontend</td><td>Next.js + CopilotKit (cards, charts, forms)</td></tr>
+    <tr><td>Agent</td><td>Deep Agents + LangGraph on Foundry Hosted Agents</td></tr>
+    <tr><td>Models</td><td><code>gpt-6.1-terra</code> reasoning · <code>gpt-6-luna</code> simple requests (about half) · <code>text-embedding-3-large</code></td></tr>
+    <tr><td>Tools</td><td>Foundry Toolbox in front of each source's tool server, user-delegated sign-in</td></tr>
+    <tr><td>State</td><td>Azure Database for PostgreSQL</td></tr>
+    <tr><td>Index</td><td>Azure AI Search: keyword + vector + semantic re-ranking</td></tr>
+    <tr><td>Platform</td><td>Entra ID · Key Vault · Azure Monitor · private networking</td></tr>
+  </table></div>
+
+  <div class="cols">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <h3>Which path answers what</h3>
+      <div class="tbl"><table>
+        <tr><th>Question</th><th>Path</th></tr>
+        <tr><td>Exact record, status, SLA</td><td><span class="pill live">Live</span></td></tr>
+        <tr><td>Counts within one source</td><td><span class="pill live">Live</span></td></tr>
+        <tr><td>"Seen this before?" over 3 years</td><td><span class="pill idx">Index</span> → <span class="pill live">Live</span></td></tr>
+        <tr><td>Trends across sources</td><td><span class="pill idx">Index</span></td></tr>
+        <tr><td>Case → defect → runbook</td><td><span class="pill idx">Links</span> → <span class="pill live">Live</span></td></tr>
+      </table></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <h3>When the index switches on</h3>
+      <div class="tbl"><table>
+        <tr><th>Gate</th><th class="num">Threshold</th></tr>
+        <tr><td>Similar-case recall (top 10)</td><td class="num">≥ 80%</td></tr>
+        <tr><td>Link recall</td><td class="num">≥ 85%</td></tr>
+        <tr><td>Analytics vs ground truth</td><td class="num">exact</td></tr>
+        <tr><td>p95 standard query</td><td class="num">≤ 30 s</td></tr>
+        <tr><td>Document coverage</td><td class="num">≥ 90%</td></tr>
+      </table></div>
+    </div>
+  </div>
+  <div class="callout"><b>Trust rule.</b> Anything from the index is only a candidate. It is shown only after the live source confirms the user can open it. The recall gates are expected to fail because source search is keyword-based, so ServiceNow indexing and the link table are planned right after the MVP.</div>
+</section>
+
+<!-- 6 -->
+<section id="agent">
+  <div class="sec-head"><span class="sec-num">06</span><h2>Agent design</h2></div>
+  <div class="figure">
+<pre class="mermaid">
+flowchart LR
+    Q[User request] --> SUP[Supervisor&lt;br/&gt;picks skills · plans · answers]
+    SUP -->|Quick| T[Direct tool calls]
+    SUP -->|Standard| P[Parallel tool calls]
+    SUP -->|Deep| R[Up to 4 researchers&lt;br/&gt;+ data analyst]
+    R --> REV[Evidence reviewer]
+    REV --> SUP
+</pre>
+  </div>
+  <div class="cols">
+    <div class="tbl"><table>
+      <tr><th>Depth</th><th>Example</th><th>Runs as</th></tr>
+      <tr><td>Quick</td><td>Status lookup</td><td>Supervisor alone</td></tr>
+      <tr><td>Standard</td><td>Case investigation</td><td>Supervisor + parallel tools</td></tr>
+      <tr><td>Deep</td><td>Root cause</td><td>Researchers, analyst, reviewer</td></tr>
+    </table></div>
+    <div class="tbl"><table>
+      <tr><th>Skill group</th><th>Examples</th></tr>
+      <tr><td>Business</td><td>case-investigation, root-cause-analysis, sla-analysis</td></tr>
+      <tr><td>Research</td><td>cross-system-discovery, entity-resolution</td></tr>
+      <tr><td>Quality</td><td>evidence-verification, contradiction-detection</td></tr>
+      <tr><td>Presentation</td><td>case-timeline, escalation-summary</td></tr>
+    </table></div>
+  </div>
+  <p><b>Guardrails.</b> Skills are versioned in Git and read-only in production. Subagents can't delegate further. Every run has a budget for tool calls, model calls and time; when it runs out, the agent returns what it has verified and names what is missing.</p>
+</section>
+
+<!-- 7 -->
+<section id="data">
+  <div class="sec-head"><span class="sec-num">07</span><h2>Data and linking</h2></div>
+  <p>The secondary path is built by scheduled, deterministic jobs, not by the agent.</p>
+  <div class="figure">
+<pre class="mermaid">
+flowchart LR
+    A[Source APIs] --> B[Extract&lt;br/&gt;windowed, throttled]
+    B --> C[Normalise&lt;br/&gt;dedupe · map categories]
+    C --> D[Mask personal data]
+    D --> E[Chunk + embed] --> H[AI Search]
+    D --> G[Facts] --> I[(PostgreSQL)]
+    C --> L[Link pipeline] --> I
+</pre>
+  </div>
+  <div class="cols">
+    <div class="tbl"><table>
+      <tr><th>Source</th><th class="num">Records</th><th class="num">Chunks</th></tr>
+      <tr><td>ServiceNow cases</td><td class="num">300K</td><td class="num">300K</td></tr>
+      <tr><td>ServiceNow notes</td><td class="num">1.5M</td><td class="num">450K</td></tr>
+      <tr><td>Jira issues</td><td class="num">150K</td><td class="num">250K</td></tr>
+      <tr><td>SharePoint documents</td><td class="num">80K</td><td class="num">900K</td></tr>
+      <tr class="total"><td>Total (~835M tokens)</td><td class="num"></td><td class="num">1.9M</td></tr>
+    </table></div>
+    <div class="tbl"><table>
+      <tr><th>Data problem</th><th>Fix</th></tr>
+      <tr><td>Duplicates</td><td>Hash plus near-duplicate match; one record marked canonical</td></tr>
+      <tr><td>Messy categories</td><td>Mapping table to one controlled list</td></tr>
+      <tr><td>Personal data</td><td>Masked before embedding</td></tr>
+      <tr><td>Weak links</td><td>Explicit refs → shortlist → semantic match → score → user feedback</td></tr>
+    </table></div>
+  </div>
+  <p class="caption">Freshness targets: cases 5 min · Jira 10 min · SharePoint 15 min. The live path covers anything newer.</p>
+</section>
+
+<!-- 8 -->
+<section id="security">
+  <div class="sec-head"><span class="sec-num">08</span><h2>Security</h2></div>
+  <div class="callout"><b>The model is never the security boundary.</b> Access is enforced by Entra ID, the tool gateway and each source system.</div>
+  <div class="tbl"><table>
+    <tr><th>Identity</th><th>Used for</th></tr>
+    <tr><td>User (delegated OAuth)</td><td>Every live read from ServiceNow, Jira and SharePoint</td></tr>
+    <tr><td>Agent managed identity</td><td>Azure resources only: state, search, monitoring</td></tr>
+    <tr><td>Ingestion identity (read-only)</td><td>Scheduled index extraction only</td></tr>
+  </table></div>
+  <div class="tbl"><table>
+    <tr><th>Risk (OWASP LLM 2025)</th><th>Control</th></tr>
+    <tr><td>Prompt injection</td><td>Source text treated as data · read-only tools · Prompt Shields</td></tr>
+    <tr><td>Sensitive data disclosure</td><td>Source-enforced access · masked index · cross-customer filter</td></tr>
+    <tr><td>Excessive agency</td><td>No write tools · budgets · no deeper delegation</td></tr>
+    <tr><td>Misinformation</td><td>Citations validated · facts separated from hypotheses · gaps shown</td></tr>
+    <tr><td>Unbounded consumption</td><td>Per-run and per-user budgets · rate limits · cost alerts</td></tr>
+  </table></div>
+  <p><b>Release blocker:</b> zero unauthorised disclosures across the security test suite.</p>
+</section>
+
+<!-- 9 -->
+<section id="quality">
+  <div class="sec-head"><span class="sec-num">09</span><h2>Quality</h2></div>
+  <div class="cols">
+    <div class="tbl"><table>
+      <tr><th>Check</th><th>When</th></tr>
+      <tr><td>Citations resolve to retrieved, accessible records</td><td>Every answer</td></tr>
+      <tr><td>Golden set (~200 scenarios) + security tests</td><td>Every release</td></tr>
+      <tr><td>Groundedness and tool-use evaluators</td><td>Sampled, in background</td></tr>
+      <tr><td>Thumbs up/down, link confirm/reject</td><td>From users</td></tr>
+    </table></div>
+    <div class="tbl"><table>
+      <tr><th>Release target</th><th class="num">Value</th></tr>
+      <tr><td>Evidence recall</td><td class="num">≥ 90%</td></tr>
+      <tr><td>Citation validity</td><td class="num">100%</td></tr>
+      <tr><td>Grounded answers</td><td class="num">≥ 90%</td></tr>
+      <tr><td>Numerical correctness</td><td class="num">exact</td></tr>
+      <tr><td>Unauthorised disclosures</td><td class="num">0</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="cost">
+  <div class="sec-head"><span class="sec-num">10</span><h2>Cost</h2></div>
+  <div class="figure" style="display:flex;flex-direction:column;gap:14px">
+    <h3>Monthly run cost at expected usage <span class="caption">(US$, model cost at range midpoint)</span></h3>
+    <div class="stack" role="img" aria-label="Cost breakdown, about 3,800 US dollars a month">
+      <div style="width:50%;background:var(--accent)"></div>
+      <div style="width:18.4%;background:var(--live)"></div>
+      <div style="width:7.9%;background:var(--index)"></div>
+      <div style="width:7.9%;background:var(--warn)"></div>
+      <div style="width:5.3%;background:var(--muted)"></div>
+      <div style="width:10.5%;background:var(--line)"></div>
+    </div>
+    <div class="cost-list">
+      <div><span><i style="background:var(--accent)"></i>Models</span><span>1,500–2,300</span></div>
+      <div><span><i style="background:var(--live)"></i>Hosted agent compute</span><span>700</span></div>
+      <div><span><i style="background:var(--index)"></i>PostgreSQL</span><span>300</span></div>
+      <div><span><i style="background:var(--warn)"></i>AI Search</span><span>300</span></div>
+      <div><span><i style="background:var(--muted)"></i>Monitoring</span><span>200</span></div>
+      <div><span><i style="background:var(--line)"></i>Network, ingestion, frontend</span><span>400</span></div>
+    </div>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>Scenario</th><th>Usage</th><th class="num">US$ / month</th></tr>
+    <tr><td>Low</td><td>Half the expected volume</td><td class="num">~2,200</td></tr>
+    <tr class="total"><td>Expected</td><td>33,000 investigations</td><td class="num">~4,000</td></tr>
+    <tr><td>High</td><td>Double the volume, more deep runs</td><td class="num">~7,500</td></tr>
+  </table></div>
+  <p class="caption">Controls: smaller model for simple requests · prompt caching · source-side aggregation · per-user budgets · Azure budget alerts. Source-system licences are not included.</p>
+</section>
+
+<!-- 11 -->
+<section id="plan">
+  <div class="sec-head"><span class="sec-num">11</span><h2>Delivery plan</h2></div>
+  <div class="figure">
+<pre class="mermaid">
+gantt
+    dateFormat  YYYY-MM-DD
+    axisFormat  W%W
+    section Primary path
+    0 Feasibility and gates    :s0, 2027-01-04, 2w
+    1 Foundation               :s1, after s0, 3w
+    2 Intelligence             :s2, after s1, 4w
+    3 Experience               :s3, after s1, 4w
+    4 Security and reliability :s4, after s2, 3w
+    5 Pilot and MVP (P0)       :s5, after s4, 2w
+    section Secondary path
+    6 Index and link table     :s6, after s4, 5w
+    7 Full release (P1, P2)    :s7, after s6, 2w
+</pre>
+  </div>
+  <p class="caption">Start date is illustrative.</p>
+  <div class="tbl"><table>
+    <tr><th>Rollout</th><th>Who</th><th>Exit</th></tr>
+    <tr><td>Pilot</td><td>15 engineers, 2 weeks</td><td>Beats baseline</td></tr>
+    <tr><td>Wave 1</td><td>All support engineers</td><td>Over 60% weekly active</td></tr>
+    <tr><td>Wave 2</td><td>L2/L3 and team leads (P1)</td><td>Quality targets hold</td></tr>
+    <tr><td>Wave 3</td><td>Customer success, management (P2)</td><td>Index active</td></tr>
+  </table></div>
+  <p><b>Team:</b> tech lead · 2 AI/backend engineers · 1 frontend engineer · 1 data engineer · half-time security · half-time test and evaluation · part-time product owner.</p>
+</section>
+
+<!-- 12 -->
+<section id="risks">
+  <div class="sec-head"><span class="sec-num">12</span><h2>Top risks</h2></div>
+  <div class="tbl"><table>
+    <tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr>
+    <tr><td>Source search too weak for similar cases</td><td>High</td><td>High</td><td>Index planned right after MVP</td></tr>
+    <tr><td>User identity doesn't flow end to end</td><td>Medium</td><td>High</td><td>Tested in week 1; direct-connection fallback</td></tr>
+    <tr><td>Wrong link shown as fact</td><td>Medium</td><td>High</td><td>Verified / inferred labels · reviewer · feedback</td></tr>
+    <tr><td>Cross-customer leakage</td><td>Low</td><td style="color:var(--warn);font-weight:600">Very high</td><td>Mandatory filter · fix-only rule · dedicated tests</td></tr>
+    <tr><td>Low adoption</td><td>Medium</td><td>High</td><td>Pilot with support leads · example questions</td></tr>
+  </table></div>
+  <p>Every preview dependency (Hosted Agents, Toolbox, MCP servers, AG-UI) has a fallback ready. Swapping one doesn't change the architecture.</p>
+</section>
+
+<footer>Case Intelligence Chatbot · Solution overview v1.0 · Planning estimates; confirm pricing and volumes before submission.</footer>
+</div>

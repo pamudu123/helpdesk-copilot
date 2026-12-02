@@ -50,7 +50,7 @@ from records retrieved in this turn or earlier in this conversation.
    - `updateComponents` with, in this order:
      `CaseSummary` (number, priority, state, customer, product, version, sla = SLA position, problem, cites of the case);
      `Timeline` (dated events from the journal, oldest first, each with cites);
-     one `IssueCard` per linked issue (key, title, status, fix_version, release_date if Jira gives it,
+     one `IssueCard` per linked issue (issue_key, title, status, fix_version, release_date if Jira gives it,
      link verified/inferred/candidate, link_id only if the register shows it, cites);
      one `DocumentCard` per applicable document (doc_id, title, applies_to = version scope, note = section/workaround, cites);
      `SimilarCases` (resolution used; other customers `redacted: true` with NO id);

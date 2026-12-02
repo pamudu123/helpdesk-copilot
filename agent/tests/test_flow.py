@@ -16,6 +16,7 @@ from tests.fakes import ScriptedChatModel, ai, tool_call
 
 def make_settings(url: str, **kw) -> Settings:
     base = Settings.from_env()
+    kw.setdefault("quick_path", False)  # scripted tests drive the deep path unless they opt in
     return dataclasses.replace(base, sources_url=url, checkpointer="memory", secondary_path=True,
                                jwt_secret="dev-secret-change-me-at-least-32-characters-long", **kw)
 

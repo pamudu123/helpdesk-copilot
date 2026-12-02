@@ -91,7 +91,8 @@ class ScriptedAgent extends AbstractAgent {
       { type: "TEXT_MESSAGE_END", messageId: reply.id },
       { type: "ACTIVITY_SNAPSHOT", messageId: `genui:${sid}`, activityType: "generative-ui-surface", replace: true,
         content: { surfaceId: sid, target: "chat", catalogId: "case-intel", operations: ops, status: "ready", rejected: [] } },
-      { type: "MESSAGES_SNAPSHOT", messages: [...this.checkpoint] },
+      // a reasoning step like the real model's ("Thought for…"), which the chat must not list
+      { type: "MESSAGES_SNAPSHOT", messages: [...this.checkpoint.slice(0, -1), { id: `r${n}`, role: "reasoning", content: "thinking" }, reply] },
       { type: "RUN_FINISHED", threadId: input.threadId, runId: input.runId },
     ] as unknown as BaseEvent[];
     return new Observable<BaseEvent>((sub) => {
@@ -154,6 +155,19 @@ describe("conversation flow with A2UI follow-ups and a scope form", () => {
       expect(screen.getAllByText(t).length).toBeGreaterThan(0);
     }
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+
+    // follow-up chips belong to the latest answer only: the first answer's pills are in an older turn
+    const turns = screen.getAllByTestId("chat-turn");
+    expect(turns.length).toBeGreaterThanOrEqual(4);
+    expect(turns.filter((t) => t.dataset.latest === "true")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Fix date/ }).closest("[data-testid=chat-turn]")?.getAttribute("data-latest")).toBe("false");
+    // every finished answer shows how long it took
+    expect(screen.getAllByTestId("answer-time").map((e) => e.textContent)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^Answered in \d/)]),
+    );
+    expect(screen.getAllByTestId("answer-time").length).toBe(4);
+    // reasoning steps are not listed in the chat
+    expect(screen.queryByText(/Thought for/)).toBeNull();
 
     // the dev run trace saw four runs and never a shrinking history
     const trace = (window as unknown as { __ciRunTrace: { kind: string }[] }).__ciRunTrace;

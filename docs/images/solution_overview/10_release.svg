@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1110" height="230" viewBox="0 0 1110 230"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><rect x="10" y="85" width="120" height="60" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="70.0" y="112.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#111">Code + skills</text>
+<text x="70.0" y="130.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#444">in Git</text>
+<rect x="170" y="85" width="125" height="60" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="232.5" y="112.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#111">Automatic checks</text>
+<text x="232.5" y="130.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#444">tests · security scans</text>
+<rect x="330" y="85" width="120" height="60" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="390.0" y="112.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#111">Test set +</text>
+<text x="390.0" y="130.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#444">security tests</text>
+<rect x="490" y="85" width="120" height="60" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="550.0" y="112.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#111">DEV</text>
+<text x="550.0" y="130.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#444">made-up data</text>
+<rect x="650" y="85" width="120" height="60" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="710.0" y="112.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#111">UAT</text>
+<text x="710.0" y="130.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#444">real access tests</text>
+<rect x="830" y="85" width="120" height="60" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="890.0" y="112.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#111">PROD · 10%</text>
+<text x="890.0" y="130.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#444">first users</text>
+<polyline points="130,115 170,115" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="295,115 330,115" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="450,115 490,115" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="610,115 650,115" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="770,115 830,115" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="800.0" y="107" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="middle" fill="#444">approved</text>
+<rect x="990" y="20" width="110" height="60" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="1045.0" y="47.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#111">PROD</text>
+<text x="1045.0" y="65.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#444">everyone</text>
+<rect x="990" y="150" width="110" height="60" rx="6" fill="#fff" stroke="#222" stroke-width="1.4"/>
+<text x="1045.0" y="177.5" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#111">Roll back</text>
+<text x="1045.0" y="195.0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#444">if a problem</text>
+<polyline points="950,105 970,105 970,50 990,50" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/>
+<polyline points="950,125 970,125 970,180 990,180" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#ah)"/></svg>

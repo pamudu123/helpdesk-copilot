@@ -43,6 +43,8 @@ For your own tests create a private database: `uv run --project devdb python dev
 | `MODEL_FAST` | agent (simple lookups, summaries, routing, subagents) | `openai:gpt-6-luna` |
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `AI_GATEWAY_API_KEY` | agent | unset — user supplies |
 | `SECONDARY_PATH` | agent | `on` |
+| `QUICK_PATH` | agent (route simple turns to `MODEL_FAST`, §9a) | `on` |
+| `QUICK_MAX_MODEL_CALLS` | agent (quick turn budget before handing over to the deep path) | `4` |
 | `EMBED_MODEL` | indexer, sources | `text-embedding-3-small` (OpenAI, 1536 dims; key `OPENAI_API_KEY`) |
 
 Secrets go in `.env` files that are git-ignored. `.env.example` lists names only.
@@ -207,6 +209,24 @@ type Answer = {
 
 For analytics without a scope the agent calls the frontend tool **`ask_scope`** with `{ question: string, fields: { name: string; label: string; options: string[]; default?: string }[] }`; the UI renders a form and returns `{ [name]: value }` as the tool result (CopilotKit human-in-the-loop).
 
+## 9a. Quick answering path (agent/router.py)
+
+Decision (user, 2 Dec 2026): simple turns must not pay for the full investigation.
+- Once per user turn the agent picks **quick** or **deep**. Rules first (bare case ID or why / root cause /
+  similar / draft / investigate → deep; greetings → quick), then a one-word `QUICK`/`DEEP` call to
+  `MODEL_FAST` (hidden from the chat). Classifier errors or unclear replies → deep.
+- **quick**: `MODEL_FAST`, a short prompt with a compact component guide (the 35 KB generative-UI guide,
+  skills, subagents and filesystem tools are not sent), and only direct reads: `*_get_*`, `*_check_access`,
+  `jira_get_issue_links`, `servicenow_aggregate_cases`, plus the answer tools and `escalate_to_investigation`.
+  No keyword search and no history index.
+- **deep**: unchanged (§9).
+- The quick model hands over with `escalate_to_investigation`; a quick turn that reaches
+  `QUICK_MAX_MODEL_CALLS` model calls continues on the deep path automatically.
+- Safety is the same on both paths: evidence register, untrusted-data wrapping, live access checks and the
+  citation check on `render_ui`.
+- The route is private state (`route`), never streamed. The progress list shows `Quick answer` and/or
+  `Full investigation`; the web uses these labels for "Answered in 8.2s · quick answer" under each reply.
+
 ## 10. Synthetic data — planted facts everyone relies on
 
 Customers: `CUST-001` Halcyon Health, `CUST-002` Brightwater Logistics, `CUST-003` Kestrel Bank, `CUST-004` Orchid Retail, `CUST-005` Vantage Telecom, `CUST-006` Meridian Energy.
@@ -253,12 +273,12 @@ Decision (user, 2 Dec 2026): every answer is rendered as **A2UI** through Copilo
 |---|---|
 | `CaseSummary` | `number, priority, state, customer?, product, version, sla?, problem, cites[]` |
 | `Timeline` | `items: {date, event, cites[]}[]` |
-| `IssueCard` | `key, title, status, fix_version?, release_date?, link: "verified"\|"inferred"\|"candidate"\|"none", link_id?, cites[]` |
+| `IssueCard` | `issue_key, title, status, fix_version?, release_date?, link: "verified"\|"inferred"\|"candidate"\|"none", link_id?, cites[]` |
 | `DocumentCard` | `id, title, applies_to?, note?, cites[]` |
 | `SimilarCases` | `items: {id?, summary, resolution?, redacted, similarity?, cites[]}[]` |
 | `Hypothesis` | `statement, support: string[], against: string[], cites[]` |
 | `NextSteps` | `items: {action, cites[]}[]` |
-| `Gaps` | `items: string[]` (always present in every answer; `[]` renders "No gaps") |
+| `Gaps` | `items: string[]` (present in every answer that shows records or numbers; `[]` renders "No gaps"; greetings and scope forms have none) |
 | `DraftNote` | `audience, text` (editable, copy only; never sent) |
 
 Standard components the agent should use: `Card`, `Column`, `Row`, `Title`, `Text`, `Markdown`, `Badge`, `Table`, `Chart`, `Divider`, `Form`, `Select`, `Button`, `FollowUp`.
@@ -281,10 +301,24 @@ Standard components the agent should use: `Card`, `Column`, `Row`, `Title`, `Tex
 - **Follow-ups**: every answer ends with a `FollowUp` component holding 2–4 short, specific next questions grounded in what was found (e.g. "Draft L3 summary for CS0012345", "Show other open cases with this error", "Has PORT-4821's fix date changed?"). Never suggest something the user cannot access or a question the agent cannot answer with its tools.
 - One surface per answer, rendered once, as the last step of the turn. A short plain-text sentence before it is allowed.
 
+### Charts
+
+Answers with numbers use the standard `Chart` (`chartType` bar | line | area | pie | donut, `title`, `data`, `xKey`,
+`series`, `showValueLabels`, `stacked`, `layout`): bar to compare categories, stacked bar for a split per category,
+pie/donut (one series, 2–7 slices) for a share of a whole, line for a trend. Analytics answers always include a
+chart plus the Table. Topic / similar answers listing 3+ records may chart those records, titled as the shown sample
+("Among the 8 cases shown"), never as a total. Every charted number comes from a tool result.
+
+### Chat list (web)
+
+- Reasoning messages ("Thought for …") are not shown.
+- Each reply shows how long it took ("Answered in 10s · quick answer").
+- `FollowUp` pills show only under the latest answer; asking anything hides the older ones.
+
 ### Trust rules on A2UI output (deterministic, agent side)
 
 Before a `render_ui` call reaches the UI it is **held and checked** like `show_answer`:
-- every `cites` entry and every inline `[n]` in any string must be in the thread's evidence register; invalid ones are removed and a line is added to the `Gaps` component (a `Gaps` component is added if missing);
+- every `cites` entry and every inline `[n]` in any string must be in the thread's evidence register; invalid ones are removed and a line is added to the `Gaps` component (a `Gaps` component is added if missing — on a text-only surface such as a greeting, only when something was removed);
 - `SimilarCases` items with `redacted: true` lose any `id`;
 - `IssueCard.link_id` must be a link id present in the register; otherwise it is removed;
 - record URLs/links in components must be relative `/records/...`.

@@ -16,6 +16,7 @@ from .config import SKILLS_DIR, Settings
 from .mcp_tools import server_of
 from .middleware import CaseIntelMiddleware, EvidenceMiddleware, SubagentMiddleware
 from .prompts import DATA_ANALYST_PROMPT, RESEARCHER_PROMPT, SUPERVISOR_PROMPT
+from .router import QuickAwareSkillsMiddleware, RouterMiddleware
 from .state import CaseIntelState
 
 AGENT_NAME = "case_intel"
@@ -94,12 +95,17 @@ def build_agent(
             "middleware": sub_middleware(),
         },
     ]
+    backend = make_backend()
     middleware = [
         CopilotKitMiddleware(),
+        # quick/deep routing: replaces prompt, model and tools for quick turns (router.py)
+        RouterMiddleware(fast_model, enabled=settings.quick_path, max_quick_calls=settings.quick_max_model_calls),
         CaseIntelMiddleware(settings.secondary_path),
         EvidenceMiddleware(settings.secondary_path),
         ToolCallLimitMiddleware(run_limit=settings.main_tool_call_limit, exit_behavior="continue"),
         ModelCallLimitMiddleware(run_limit=settings.model_call_limit, exit_behavior="end"),
+        # Skills ("/skills/"), skipped on quick turns; replaces create_deep_agent(skills=...).
+        QuickAwareSkillsMiddleware(backend=backend, sources=["/skills/"]),
     ]
     return create_deep_agent(
         model=model,
@@ -107,9 +113,8 @@ def build_agent(
         system_prompt=SUPERVISOR_PROMPT,
         middleware=middleware,
         subagents=subagents,
-        skills=["/skills/"],
         permissions=PERMISSIONS,
-        backend=make_backend(),
+        backend=backend,
         state_schema=CaseIntelState,
         checkpointer=checkpointer,
         name=AGENT_NAME,

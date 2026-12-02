@@ -7,7 +7,8 @@ Runs on the whole argument object `{"target", "operations"}` before any of it re
 - `IssueCard.link_id` must be a link id present in the register; otherwise it is removed;
 - record links are relative `/records/...` (absolute record URLs are rewritten, other absolute
   URLs are removed);
-- every created surface has a `Gaps` component (added and linked from `root` when missing), and
+- every created surface that shows records or numbers has a `Gaps` component (added and linked
+  from `root` when missing; text-only surfaces such as a greeting get one only when something was removed), and
   removed citations are reported as lines in it.
 Handles createSurface / updateComponents / updateDataModel, `operations` sent as a JSON string,
 and `{"@path": ...}` bindings (bound values are checked where they live, in the data model).
@@ -195,6 +196,11 @@ def _gap_lines(ctx: _Ctx) -> list[str]:
     return lines
 
 
+# Components that present records or computed numbers: an answer showing them always gets Gaps.
+_EVIDENCE_COMPONENTS = frozenset({"CaseSummary", "Timeline", "IssueCard", "DocumentCard", "SimilarCases",
+                                  "Hypothesis", "NextSteps", "DraftNote", "Table", "Chart"})
+
+
 def _ensure_gaps(ops: list[dict[str, Any]], sid: str, ctx: _Ctx) -> None:
     comps = _components_of(ops, sid)
     lines = _gap_lines(ctx)
@@ -215,6 +221,11 @@ def _ensure_gaps(ops: list[dict[str, Any]], sid: str, ctx: _Ctx) -> None:
         gaps["items"] = ([str(x) for x in items] if isinstance(items, list) else []) + lines
         return
 
+    # No Gaps component. A surface that shows no records or numbers (a greeting, a scope form)
+    # needs none unless the check removed something; otherwise add one and reference it from
+    # root (before FollowUp when present).
+    if not lines and not any(c.get("component") in _EVIDENCE_COMPONENTS for c in comps):
+        return
     # No Gaps component: add one and reference it from root (before FollowUp when present).
     ids = {c.get("id") for c in comps}
     gid = "gaps"

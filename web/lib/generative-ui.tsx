@@ -43,7 +43,7 @@ export const timelineProps = z.object({
 });
 
 export const issueCardProps = z.object({
-  key: z.string().describe("Jira key, e.g. PORT-4821"),
+  issue_key: z.string().describe("Jira key, e.g. PORT-4821"),
   title: z.string(),
   status: z.string(),
   fix_version: z.string().optional(),
@@ -53,8 +53,6 @@ export const issueCardProps = z.object({
     .describe("verified = explicit reference in the record; inferred/candidate = matched; none = no link to the case"),
   link_id: z.number().int().optional().describe("Link id from get_links / evidence (enables Confirm/Reject)"),
   cites,
-  // React swallows a prop named "key", so the renderer copies it here (bound: the model never sees it).
-  jira_key: z.string().optional(),
 });
 
 export const documentCardProps = z.object({
@@ -197,14 +195,14 @@ function Timeline(p: Props<typeof timelineProps>) {
   return <TimelineCard items={(p.items ?? []).map((i) => ({ ...i, cites: i.cites ?? [] }))} />;
 }
 
-function IssueCard(p: Omit<Props<typeof issueCardProps>, "key"> & { key?: string } & { onReviewLink?: (args: z.infer<typeof reviewLinkParams>) => Promise<{ ok: boolean; error?: unknown }> }) {
+function IssueCard(p: Props<typeof issueCardProps> & { onReviewLink?: (args: z.infer<typeof reviewLinkParams>) => Promise<{ ok: boolean; error?: unknown }> }) {
   const review: ReviewFn = p.onReviewLink
     ? async (link_id, decision) => {
         const r = await p.onReviewLink!({ link_id, decision });
         if (!r.ok) throw new Error("Review failed");
       }
     : postReview;
-  const issueKey = p.jira_key ?? "";
+  const issueKey = p.issue_key ?? "";
   const canReview = typeof p.link_id === "number" && (p.link === "inferred" || p.link === "candidate");
   return (
     <Card title="Engineering" testId="a2ui-issue">
@@ -308,9 +306,8 @@ export const caseUI = createGenerativeUI({
     IssueCard: {
       component: IssueCard,
       description:
-        "One Jira issue linked to the case or topic: key, title, status, fix version and release date, and the link label (verified = explicit reference, inferred/candidate = matched, none). One IssueCard per issue. Also use alone to answer a follow-up about one issue (e.g. when a fix ships).",
+        "One Jira issue linked to the case or topic: issue_key, title, status, fix version and release date, and the link label (verified = explicit reference, inferred/candidate = matched, none). One IssueCard per issue. Also use alone to answer a follow-up about one issue (e.g. when a fix ships).",
       props: issueCardProps,
-      bind: { jira_key: (_state: Record<string, unknown>, props: Record<string, unknown>) => (typeof props.key === "string" ? props.key : undefined) },
       events: { onReviewLink: { description: "Confirm/Reject buttons (wired by the app)." } },
     },
     DocumentCard: {

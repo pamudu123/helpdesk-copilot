@@ -48,7 +48,7 @@ export const caseSurfaceOps: Op[] = [
         {
           id: "eng1",
           component: "IssueCard",
-          key: "PORT-4821",
+          issue_key: "PORT-4821",
           title: "Refresh token rejected after idle timeout",
           status: "In Review",
           fix_version: "8.2.3",
@@ -59,7 +59,7 @@ export const caseSurfaceOps: Op[] = [
         {
           id: "eng2",
           component: "IssueCard",
-          key: "PORT-4790",
+          issue_key: "PORT-4790",
           title: "Idle timeout not honoured for SSO sessions",
           status: "Open",
           link: "inferred",
