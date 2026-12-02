@@ -12,8 +12,10 @@ import {
 import "@copilotkit/react-core/v2/styles.css";
 import type { AbstractAgent } from "@ag-ui/client";
 import { useGenerativeUIFunction, type GenerativeUIChatSurfaceProps } from "@copilotkit/react-core/v2/generative-ui";
-import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { caseUI } from "@/lib/generative-ui";
+import { fetchDrillCases } from "@/lib/drill";
+import { AnswerActions } from "./analytics/AnswerActions";
 import { traceAgent, type TraceEntry } from "@/lib/run-trace";
 import { lastUserId, trackTurnTimings, type TurnTimings } from "@/lib/turn-timing";
 import { askScopeParams, showAnswerParams } from "@/lib/schemas";
@@ -96,6 +98,8 @@ function FrontendTools() {
 
   // Browser-side function behind IssueCard Confirm/Reject (A2UI). The agent is not involved.
   useGenerativeUIFunction(caseUI, "reviewLink", ({ link_id, decision }) => postReview(link_id, decision));
+  // Browser-side function behind DrillChart / TrendChart clicks: exact case list, user's access.
+  useGenerativeUIFunction(caseUI, "drillCases", (args) => fetchDrillCases(args));
 
   useHumanInTheLoop(
     {
@@ -128,10 +132,12 @@ function FrontendTools() {
 }
 
 /** Wrapper of each A2UI surface in the chat: no extra box, a status line while streaming. */
-function ChatSurface({ isStreaming, error, children }: GenerativeUIChatSurfaceProps) {
+function ChatSurface({ surfaceId, isStreaming, error, children }: GenerativeUIChatSurfaceProps) {
   return (
     <div className="ci-surface w-full py-1" data-testid="a2ui-surface">
-      {children}
+      <AnswerActions name={surfaceId} disabled={isStreaming}>
+        {children}
+      </AnswerActions>
       {isStreaming && <p className="mt-1 animate-pulse text-xs text-slate-500">Rendering answer…</p>}
       {error && <p className="mt-1 text-xs text-amber-700">Part of this answer could not be displayed.</p>}
     </div>
@@ -241,6 +247,9 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
     [agent, copilotkit, clearError],
   );
 
+  // "Ask about this" from the dashboard opens /?ask=<question>: send it once, then clean the URL.
+  useAskParam(send);
+
   return (
     <SendContext.Provider value={send}>
       <EvidenceProvider evidence={state.evidence ?? []}>
@@ -283,6 +292,25 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
       </EvidenceProvider>
     </SendContext.Provider>
   );
+}
+
+/** Sends `?ask=<question>` (dashboard "Ask about this") as the first message, once per page load. */
+function useAskParam(send: (text: string) => void) {
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  }, [send]);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("ask")?.trim();
+    if (!q) return;
+    // Let CopilotChat bind this page's thread before the first run. The URL is cleaned only when
+    // the question is sent (StrictMode runs this effect twice).
+    const t = setTimeout(() => {
+      window.history.replaceState(null, "", window.location.pathname);
+      sendRef.current(q.slice(0, 500));
+    }, 400);
+    return () => clearTimeout(t);
+  }, []);
 }
 
 // Stable (module-level) so CopilotChat's memoized list shaping does not rerun on every render.

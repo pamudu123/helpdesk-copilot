@@ -87,3 +87,36 @@ body {
   border-color: #60a5fa !important;
   color: #1d4ed8 !important;
 }
+
+/* Answer export: "Save as PDF" prints only the chosen answer (lib/drill.ts printElement). */
+@media print {
+  body.ci-printing * {
+    visibility: hidden !important;
+  }
+  body.ci-printing .ci-print-target,
+  body.ci-printing .ci-print-target * {
+    visibility: visible !important;
+  }
+  body.ci-printing .ci-print-target {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    padding: 16px !important;
+    background: #fff !important;
+  }
+  body.ci-printing,
+  body.ci-printing .h-dvh {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .ci-print-target .ci-no-print,
+  .ci-print-target [data-testid="answer-actions"] {
+    display: none !important;
+  }
+  .ci-print-target .ci-drill-chart {
+    break-inside: avoid;
+  }
+  .ci-dashboard .ci-no-print {
+    display: none !important;
+  }
+}

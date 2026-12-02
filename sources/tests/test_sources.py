@@ -44,7 +44,8 @@ def test_rest_requires_token(base_url):
 
 async def test_tool_lists(alice: Caller):
     expected = {
-        "servicenow": {"get_case", "get_case_notes", "search_cases", "aggregate_cases", "check_access"},
+        "servicenow": {"get_case", "get_case_notes", "search_cases", "aggregate_cases", "check_access",
+                       "list_cases", "case_trend"},
         "jira": {"get_issue", "search_issues", "get_issue_links", "check_access"},
         "sharepoint": {"search_documents", "get_document", "check_access"},
         "history": {"search_all", "find_similar_cases", "get_links", "cross_source_stats"},

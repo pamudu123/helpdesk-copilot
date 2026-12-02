@@ -267,7 +267,7 @@ async def search_cases(
     return await run_tool(SERVER, "search_cases", body)
 
 
-GroupBy = Literal["product", "priority", "state", "assignment_group", "customer_id", "category", "month"]
+GroupBy = Literal["product", "priority", "state", "assignment_group", "customer_id", "category", "month", "week"]
 GROUP_EXPR: dict[str, str] = {
     "product": "c.product",
     "priority": "c.priority",
@@ -276,6 +276,7 @@ GROUP_EXPR: dict[str, str] = {
     "customer_id": "c.customer_id",
     "category": "coalesce(c.category, '(none)')",
     "month": "to_char(date_trunc('month', c.opened_at at time zone 'UTC'), 'YYYY-MM')",
+    "week": "to_char(date_trunc('week', c.opened_at at time zone 'UTC'), 'YYYY-MM-DD')",
 }
 
 
@@ -293,13 +294,14 @@ class CaseFilters(BaseModel):
 @mcp.tool(annotations=RO)
 @guard
 async def aggregate_cases(
-    group_by: Annotated[list[GroupBy], Field(max_length=3, description="Zero to three dimensions to group by. 'month' groups by the month the case was opened (YYYY-MM, UTC).")],
+    group_by: Annotated[list[GroupBy], Field(max_length=3, description="Zero to three dimensions to group by. 'month' groups by the month the case was opened (YYYY-MM, UTC); 'week' by the Monday of its ISO week (YYYY-MM-DD). For trends with spike detection use case_trend.")],
     filters: Annotated[CaseFilters | None, Field(description="Optional filters applied before counting.")] = None,
 ) -> dict[str, Any]:
     """Exact case counts grouped by dimensions (SQL GROUP BY), for analytics questions such as
     "how many P1 cases per product since September" or "SLA breaches by month". Counts cover only
     cases you are entitled to see. Returns {"rows": [{"group": {...}, "count": n}], "total": n,
-    "filters": {...}}. Rows are ordered by month (if grouped by month) then by count descending."""
+    "filters": {...}}. Rows are ordered by month / week (if grouped by time) then by count descending.
+    To list the cases behind a count, use list_cases with the same filters."""
     dims: list[str] = []
     for g in group_by or []:
         if g not in GROUP_EXPR:
@@ -321,7 +323,8 @@ async def aggregate_cases(
         sel = ", ".join(f"{GROUP_EXPR[d]} as {d}" for d in dims)
         filt = (" where " + " and ".join(where)) if where else ""
         if dims:
-            order = (["month"] if "month" in dims else []) + ["n desc"] + [d for d in dims if d != "month"]
+            time_dims = [d for d in ("month", "week") if d in dims]
+            order = time_dims + ["n desc"] + [d for d in dims if d not in time_dims]
             sql = (f"select {sel}, count(*)::int as n from servicenow.case c{filt} "
                    f"group by {', '.join(dims)} order by {', '.join(order)} limit 1001")
         else:
@@ -358,3 +361,7 @@ async def check_access(
         return {"accessible": [n for n in wanted if n in seen], "denied": [n for n in wanted if n not in seen]}
 
     return await run_tool(SERVER, "check_access", body)
+
+
+# Analytics tools (list_cases, case_trend) live in sources/analytics.py and register on this server.
+from .. import analytics as _analytics  # noqa: E402,F401

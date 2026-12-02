@@ -169,3 +169,58 @@ export const analyticsSurfaceOps: Op[] = [
     },
   },
 ];
+// Drill-down analytics (live model output for "How many Portal cases opened in Q3 2026 breached SLA?"
+// as Alice, 2 Dec 2026, incl. the null filters the model echoed) plus a TrendChart.
+export const drillSurfaceOps: Op[] = [
+  {
+    version: "1.0",
+    createSurface: {
+      surfaceId: "fixture-drill-portal-q3",
+      components: [{ id: "root", component: "Column", children: ["headline", "chart", "table", "trend", "gaps"] }],
+    },
+  },
+  {
+    version: "1.0",
+    updateComponents: {
+      surfaceId: "fixture-drill-portal-q3",
+      components: [
+        { id: "headline", component: "Title", text: "7 of 30 Portal cases breached SLA (23.3%)" },
+        {
+          id: "chart",
+          component: "DrillChart",
+          chartType: "donut",
+          title: "Q3 2026: breached vs met",
+          xKey: "outcome",
+          series: [{ key: "count", label: "Cases" }],
+          showValueLabels: true,
+          data: [
+            { outcome: "Breached", count: 7 },
+            { outcome: "Met", count: 23 },
+          ],
+          drill: {
+            filters: { product: "Portal", state: null, priority: null, sla_breached: null, opened_after: "2026-07-01", opened_before: "2026-10-01", assignment_group: null, customer_id: null },
+            categoryFilters: { Breached: { sla_breached: true }, Met: { sla_breached: false } },
+          },
+        },
+        { id: "table", component: "Table", columns: ["SLA outcome", "Cases"], rows: [["Breached", 7], ["Met", 23], ["Total", 30]] },
+        {
+          id: "trend",
+          component: "TrendChart",
+          title: "Portal login-related cases per month",
+          bucket: "month",
+          points: [
+            { bucket: "2026-06", count: 1, threshold: null, spike: false },
+            { bucket: "2026-07", count: 2, threshold: 1.9, spike: false },
+            { bucket: "2026-08", count: 1, threshold: 2.1, spike: false },
+            { bucket: "2026-09", count: 2, threshold: 2.2, spike: false },
+            { bucket: "2026-10", count: 2, threshold: 2.4, spike: false },
+            { bucket: "2026-11", count: 4, threshold: 2.6, spike: false },
+          ],
+          releases: [{ bucket: "2026-08", label: "PORT 8.2.1" }, { bucket: "2026-10", label: "PORT 8.2.2" }],
+          drill: { filters: { product: "Portal", text: "login OR sign-in OR signin OR SSO OR session OR password OR authentication" } },
+        },
+        { id: "gaps", component: "Gaps", items: [] },
+      ],
+    },
+  },
+];
