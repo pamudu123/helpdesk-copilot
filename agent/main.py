@@ -201,7 +201,8 @@ def create_app(
                 raise
             finally:
                 detail.update(model_calls=stats.model_calls, tool_errors=stats.tool_errors,
-                              citations_removed=stats.citations_removed, model=settings.model)
+                              citations_removed=stats.citations_removed, model=settings.model,
+                              first_answer_ms=stats.first_answer_ms, read_cache_hits=stats.reads.hits)
                 await write_run_log(st.pool, {
                     "user_id": user.sub,
                     "thread_id": body.thread_id,
