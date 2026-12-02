@@ -4,7 +4,7 @@ from __future__ import annotations
 import copy
 import json
 
-from agent.a2ui import check_render_ui
+from agent.a2ui import RenderStream, check_render_ui
 from tests.conftest import ALICE, FRONTEND_TOOLS, mint, parse_sse, run_input
 from tests.fakes import ai, tool_call
 from tests.test_flow import make_client
@@ -45,7 +45,12 @@ FOLLOW = {"id": "follow", "component": "FollowUp", "items": [{"label": "Draft L3
 def test_valid_surface_is_unchanged():
     args = surface(SUMMARY, ISSUE, GAPS, FOLLOW)
     checked, removed = check_render_ui(args, EVIDENCE)
-    assert removed == [] and checked == args
+    assert removed == [] and comps(checked) == comps(args)
+    # canonical form: createSurface, then one updateComponents per component; Gaps last
+    ops = checked["operations"]
+    assert ops[0] == {"version": "1.0", "createSurface": {"surfaceId": "case-1"}}
+    assert [op["updateComponents"]["components"][0]["id"] for op in ops[1:]] == ["root", "summary", "eng", "follow", "gaps"]
+    assert all(len(op["updateComponents"]["components"]) == 1 for op in ops[1:])
 
 
 def test_invalid_cites_removed_and_reported_in_gaps():
@@ -116,16 +121,82 @@ def test_envelope_variants_string_operations_and_bindings():
     raw = {"target": "chat", "operations": json.dumps(args["operations"])}
     checked, removed = check_render_ui(raw, EVIDENCE)
     assert isinstance(checked["operations"], list) and removed == [3, 8]
-    dm = checked["operations"][0]["createSurface"]["dataModel"]
+    ops = checked["operations"]
+    # the dataModel came after the components in the createSurface: it follows them as a root data model update
+    assert "dataModel" not in ops[0]["createSurface"]
+    dm = next(op["updateDataModel"]["value"] for op in ops if op.get("updateDataModel", {}).get("path") == "/")
     assert dm["similar"][0] == {"summary": "x ", "redacted": True, "cites": [1]}
-    assert dm["gaps"][0] == "SharePoint down" and "[3], [8]" in dm["gaps"][1]
-    assert checked["operations"][2]["updateDataModel"]["value"] == "see "
+    note = [op["updateDataModel"] for op in ops if op.get("updateDataModel", {}).get("path") == "/note"]
+    assert note == [{"surfaceId": "case-1", "path": "/note", "value": "see "}]
+    # the bound Gaps list gets the removal line in a final data model update, before the Gaps component
+    assert ops[-2]["updateDataModel"]["path"] == "/gaps"
+    assert ops[-2]["updateDataModel"]["value"][0] == "SharePoint down" and "[3], [8]" in ops[-2]["updateDataModel"]["value"][1]
+    assert ops[-1]["updateComponents"]["components"][0]["component"] == "Gaps"
 
 
 def test_garbage_input_does_not_raise():
     for bad in (None, "not json", {"operations": "nope"}, {"operations": [1, "x", {"weird": {}}]}):
         checked, removed = check_render_ui(bad, EVIDENCE)
         assert checked["target"] == "chat" and isinstance(checked["operations"], list)
+
+
+# --------------------------------------------------------------------------------------------
+# Progressive streaming (RenderStream): checked components are forwarded as they complete
+# --------------------------------------------------------------------------------------------
+
+def _stream(text: str, sizes: list[int], evidence=EVIDENCE):
+    rs, outs, i, k = RenderStream(evidence), [], 0, 0
+    while i < len(text):
+        n = sizes[k % len(sizes)]
+        outs.append(rs.push(text[i:i + n]))
+        i, k = i + n, k + 1
+    rest, checked, removed = rs.finish()
+    return outs + [rest], checked, removed
+
+
+def _stream_cases():
+    bad = {**SUMMARY, "problem": "Signed out [1] [9]", "cites": [1, 9]}
+    timeline = {"id": "tl", "component": "Timeline", "items": [{"date": "2026-11-12", "event": "opened [4]", "cites": [4, 1]}]}
+    hello = {"id": "t", "component": "Text", "text": "Hi [7]"}
+    bound = surface({"id": "similar", "component": "SimilarCases", "items": {"@path": "/similar"}},
+                    {"id": "gaps", "component": "Gaps", "items": {"@path": "/gaps"}}, sid="b-1")
+    bound["operations"][0]["createSurface"] = {"surfaceId": "b-1", "dataModel": {
+        "similar": [{"id": "CS0099999", "summary": "x [8]", "redacted": True, "cites": [8, 1]}], "gaps": ["down"]},
+        **bound["operations"][0]["createSurface"]}
+    single = {"target": "chat", "operations": [{"version": "1.0", "createSurface": {"surfaceId": "s-1", "components": [
+        {"id": "root", "component": "Card", "child": "summary"}, {**SUMMARY, "cites": [1, 6]}]}}]}
+    late_sid = {"target": "chat", "operations": [{"version": "1.0", "updateComponents": {"components": [SUMMARY], "surfaceId": "case-1"}}]}
+    as_string = {"target": "chat", "operations": json.dumps(surface(bad, GAPS)["operations"])}
+    return [surface(SUMMARY, ISSUE, GAPS, FOLLOW), surface(bad, timeline, GAPS, FOLLOW), surface({**SUMMARY, "cites": [1, 5]}, FOLLOW),
+            surface(SUMMARY), surface(hello, FOLLOW), bound, single, late_sid, as_string,
+            {"operations": [1, "x", {"weird": {}}], "target": "chat"}, {"target": "chat", "operations": []}]
+
+
+def test_stream_emits_exactly_the_whole_call_check():
+    for args in _stream_cases():
+        for text in (json.dumps(args), json.dumps(args, indent=2)):
+            expected, exp_removed = check_render_ui(args, EVIDENCE)
+            for sizes in ([1], [3, 7], [64], [10 ** 6]):
+                outs, checked, removed = _stream(text, sizes)
+                assert json.loads("".join(outs)) == expected == checked, (args, sizes)
+                assert removed == exp_removed
+
+
+def test_stream_forwards_each_checked_component_before_the_call_ends():
+    bad = {**SUMMARY, "problem": "Signed out [1] [9]", "cites": [1, 9]}
+    text = json.dumps(surface(bad, ISSUE, GAPS, FOLLOW))
+    cut = text.index('"id": "eng"')  # everything up to the IssueCard: root and summary are complete
+    rs = RenderStream(EVIDENCE)
+    first = rs.push(text[:cut])
+    so_far = json.loads(first + "]}")  # always valid JSON once closed: only whole ops are forwarded
+    ids = [c["id"] for op in so_far["operations"] for c in (op.get("updateComponents") or {}).get("components", [])]
+    assert ids == ["root", "summary"]
+    assert "[9]" not in first and '"cites": [1]' in first  # checked before it was forwarded
+    rest = rs.push(text[cut:])
+    assert '"Gaps"' not in first + rest  # Gaps waits for the end of the call
+    tail, checked, removed = rs.finish()
+    assert removed == [9] and '"Gaps"' in tail and "removed [9]" in tail
+    assert json.loads(first + rest + tail) == checked
 
 
 # --------------------------------------------------------------------------------------------
@@ -170,7 +241,16 @@ def test_render_ui_flow_held_checked_and_passed_unchanged(fake_sources):
         r = client.post("/agent", json=genui_input("CS0012345"), headers={"Authorization": f"Bearer {mint(ALICE)}"})
     events = parse_sse(r.text)
     assert not [e for e in events if e["type"] == "RUN_ERROR"]
-    args = render_args(events)  # exactly one START/ARGS.../END, emitted after the check
+    args = render_args(events)  # exactly one START/ARGS.../END, only checked content
+    # progressive: the model streamed the call in two halves, so checked operations went out in
+    # several ARGS events before the call ended; Gaps (with the removal line) came last
+    deltas = [e["delta"] for e in events if e["type"] == "TOOL_CALL_ARGS" and e["toolCallId"] == "call_ui"]
+    assert len(deltas) >= 2 and '"CaseSummary"' in "".join(deltas[:-1]) and '"Gaps"' in deltas[-1]
+    assert "77" not in "".join(deltas[:-1])
+    # what was streamed is exactly the checked call stored in the thread (MESSAGES_SNAPSHOT)
+    snap = [e for e in events if e["type"] == "MESSAGES_SNAPSHOT"][-1]["messages"]
+    stored = [tc["function"]["arguments"] for m in snap for tc in (m.get("toolCalls") or []) if tc["id"] == "call_ui"]
+    assert stored and json.loads(stored[0]) == args
     c = comps(args)
     assert c["summary"]["cites"] == [1]
     assert "id" not in c["similar"]["items"][0]

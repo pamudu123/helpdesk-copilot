@@ -10,8 +10,12 @@ investigation. This middleware decides, once per user turn, between two modes:
   the conversation, single-record lookups, exact counts with a clear scope, and small talk.
 - deep: unchanged (main model, full prompt, skills, subagents).
 
-Routing: cheap rules first (bare case ID or "why / root cause / similar / draft" -> deep;
-greetings -> quick), then a one-word decision from the fast model. Anything unclear -> deep.
+Routing: cheap rules first (`rule_route`), then a one-word decision from the fast model.
+Rules: bare case ID, why / root cause / similar / draft, how-to, topic search, cross-source counts
+and (on a first message) counts without a stated period+scope -> deep; greetings, counts with a
+stated period and product/priority/group or a group-by (one aggregate call: chart + table) and
+field questions about a named record -> quick. Anything unclear -> classifier -> else deep.
+Every decision is logged (`agent.router`: route, rule or classifier, reason, time).
 
 Safety does not change with the mode: the same evidence register, untrusted-data wrapping,
 live access checks and citation check (CaseIntelMiddleware / EvidenceMiddleware) apply.
@@ -26,6 +30,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Annotated, Any, Awaitable, Callable
 
 from langchain.agents.middleware import AgentMiddleware
@@ -61,6 +66,26 @@ ANSWER_TOOLS = frozenset({"render_ui", "show_answer", "ask_scope"})
 _CASE_ONLY = re.compile(r"^\s*(?:case\s+)?CS\d{5,}\s*[?.!]*\s*$", re.I)
 _DEEP_WORDS = re.compile(r"\b(why|root[- ]cause|cause[sd]?|similar|draft|escalat\w*|investigat\w*|hypothes\w*)\b", re.I)
 _SMALL_TALK = re.compile(r"^\s*(hi|hello|hey|thanks|thank you|ok|okay|cool|great|good (morning|afternoon|evening))\b[\s!.?]*$", re.I)
+# How-to questions need documents found by keyword search (deep).
+_HOW_TO = re.compile(r"\b(how (?:do|can|should) (?:we|i|you)|how to|troubleshoot\w*|workarounds?|best way to)\b", re.I)
+# Finding records by topic needs several search phrasings (deep).
+_TOPIC = re.compile(r"\b(?:other|similar|related|more) (?:open |resolved |closed )?cases\b|\bcases (?:with|about|like|mentioning|where)\b"
+                    r"|\b(?:find|search(?: for)?|look for|anything about)\b", re.I)
+# Analytics: exact counts. One servicenow_aggregate_cases call answers them when the scope is stated.
+_ANALYTICS = re.compile(r"\b(how many|count|counts|number of|break ?downs?|break(?:ing)? (?:it |them )?down|distribution|trend|rate"
+                        r"|percent(?:age)?|share|totals?)\b", re.I)
+_SLA_QUESTION = re.compile(r"\b(breach\w*|sla)\b", re.I)
+_GROUP_BY = re.compile(r"\b(?:by|per|split by|grouped by) (?:priority|product|state|status|(?:assignment )?group|customer|category|month)\b", re.I)
+_CROSS_GROUP_BY = re.compile(r"\b(?:by|per) (?:fix versions?|linked (?:jira )?issues?|jira issues?)\b", re.I)
+_PERIOD = re.compile(r"\b(q[1-4](?:\s*20\d\d)?|20\d\d|(?:last|this|previous|past) (?:\d+ )?(?:quarters?|months?|years?|weeks?|days?)"
+                     r"|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? 20\d\d|year to date|ytd|since \w+)\b", re.I)
+_SCOPE = re.compile(r"\b(portal|billing|reporting|p[1-4]|all products|portal support|billing support|engineering"
+                    r"|my (?:group|team|cases|queue)|cust-\d{3})\b", re.I)
+# Counts that join cases to Jira issues / fix versions / documents use the history index (deep).
+_CROSS_SOURCE = re.compile(r"\b(linked (?:jira )?issues?|jira|fix versions?|documents?|runbooks?)\b", re.I)
+_RECORD_ID = re.compile(r"\b(CS\d{5,}|(?:PORT|BILL|REP|SEC)-\d+|DOC-\d+)\b", re.I)
+_FIELD_QUESTION = re.compile(r"\b(status|state|sla|priority|assigned|assignee|owner|who|when|date|fix(?:ed)?|release[sd]?|ship(?:s|ping)?"
+                             r"|due|updated|customer|version|done|resolved|closed|still open)\b", re.I)
 _FRONTEND_RESULT = {"show_answer", "ask_scope", "render_ui"}
 
 
@@ -91,8 +116,10 @@ def last_user_text(messages: list[Any]) -> str:
     return ""
 
 
-def rule_route(text: str) -> tuple[str, str] | None:
-    """Routing that needs no model call; None = ask the classifier."""
+def rule_route(text: str, has_history: bool = False) -> tuple[str, str] | None:
+    """Routing that needs no model call; None = ask the classifier (which sees the conversation).
+
+    `has_history`: earlier turns exist, so a short follow-up may take its scope from them."""
     if not text:
         return DEEP, "empty message"
     if _SMALL_TALK.match(text):
@@ -101,6 +128,22 @@ def rule_route(text: str) -> tuple[str, str] | None:
         return DEEP, "case investigation"
     if _DEEP_WORDS.search(text):
         return DEEP, "reasoning question"
+    if _HOW_TO.search(text):
+        return DEEP, "how-to needs document search"
+    has_record = bool(_RECORD_ID.search(text))
+    if (_ANALYTICS.search(text) or _GROUP_BY.search(text) or _CROSS_GROUP_BY.search(text)
+            or (_SLA_QUESTION.search(text) and not has_record)):
+        if _CROSS_SOURCE.search(text):
+            return DEEP, "cross-source analytics"
+        if _PERIOD.search(text) and (_SCOPE.search(text) or _GROUP_BY.search(text)):
+            return QUICK, "analytics with stated scope"
+        if not has_history:
+            return DEEP, "analytics scope unclear"
+        return None  # e.g. "same for Billing": the classifier sees the earlier scope
+    if _TOPIC.search(text):
+        return DEEP, "topic search"
+    if has_record and _FIELD_QUESTION.search(text):
+        return QUICK, "named record lookup"
     return None
 
 
@@ -146,12 +189,17 @@ class RouterMiddleware(AgentMiddleware):
         if not self.enabled:
             return {"route": {"mode": DEEP, "reason": "quick path off", "announced": False}}
         text = last_user_text(messages)
-        decided = rule_route(text)
+        has_history = sum(1 for m in messages if getattr(m, "type", None) == "human") > 1
+        started = time.perf_counter()
+        decided = rule_route(text, has_history)
+        via = "rule"
         if decided is None:
+            via = "classifier"
             decided = await self._classify(text, state)
         mode, reason = decided
-        log.info("route=%s reason=%s", mode, reason)
-        return {"route": {"mode": mode, "reason": reason, "announced": False}}
+        log.info("route=%s via=%s reason=%r ms=%d question=%r", mode, via, reason,
+                 int((time.perf_counter() - started) * 1000), text[:120])
+        return {"route": {"mode": mode, "reason": f"{via}: {reason}", "announced": False}}
 
     async def _classify(self, text: str, state: dict[str, Any]) -> tuple[str, str]:
         prompt = (f"Conversation so far:\n{_transcript(state.get('messages') or [])}\n\n"

@@ -95,6 +95,11 @@ The middleware validates and forwards each operation **as soon as it is complete
 4. If anything was removed, add a line to the `Gaps` component's `items`. If there is no `Gaps` component, add one, and add its id to the root's `children`.
 5. Emit the corrected arguments as a single `TOOL_CALL_ARGS` delta (or several), followed by `TOOL_CALL_END`.
 
+Update (CONTRACTS §9b): the agent now does this per component while the model streams. Each complete component is
+checked and forwarded as its own `updateComponents` operation (only whole checked operations are ever sent), and
+`Gaps` comes last, so the runtime renders each card as soon as it is checked. `tests/progressive-surface.test.tsx`
+covers the client side (a root listing children that have not arrived yet).
+
 String props that can hold `[n]` include `Text.text`, `Markdown.content`, `Title.text`, and every string in the custom components (`problem`, `event`, `statement`, `support[]`, `against[]`, `action`, `note`, `summary`, `resolution`, `text`, …).
 
 ## 6. Example `render_ui` call (case answer)

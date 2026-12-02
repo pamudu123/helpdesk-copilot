@@ -6,6 +6,8 @@ Infrastructure only (no per-tool wrappers):
   at send time; it is never part of a connection config, tool argument, message or state.
 - `error_mapping_interceptor` turns transport failures into the contract error shape so the
   agent sees `source_unavailable` instead of a crash, and refuses to call without a token.
+- `read_cache_interceptor` serves identical direct reads (get case / notes / issue / links /
+  document) within one run from the run's ReadCache (60 s, per user and turn; never errors).
 Tool names are prefixed with the server name (`servicenow_get_case`) because three servers
 expose a tool called `check_access`.
 """
@@ -24,7 +26,7 @@ from langchain_mcp_adapters.interceptors import MCPToolCallRequest
 from mcp.types import CallToolResult, TextContent
 
 from .config import HISTORY_SERVER, SOURCE_SERVERS, Settings
-from .context import current_token
+from .context import current_stats, current_token, current_user
 
 log = logging.getLogger("agent.mcp")
 
@@ -62,6 +64,49 @@ async def error_mapping_interceptor(
         return _error_result("source_unavailable", f"{request.server_name} did not respond")
 
 
+# Direct reads of one record: identical calls within a run are served from the run's ReadCache.
+# Searches and aggregations are not cached (cheap to repeat, and their answers are the point).
+CACHEABLE_READS = frozenset({
+    ("servicenow", "get_case"), ("servicenow", "get_case_notes"),
+    ("jira", "get_issue"), ("jira", "get_issue_links"),
+    ("sharepoint", "get_document"),
+    ("history", "get_links"),
+})
+
+
+def _cacheable_result(result: Any) -> bool:
+    if not isinstance(result, CallToolResult) or result.isError:
+        return False
+    for block in result.content or []:
+        text = getattr(block, "text", None)
+        if isinstance(text, str) and text.lstrip().startswith("{") and '"error"' in text[:40]:
+            try:
+                if isinstance(json.loads(text).get("error"), dict):
+                    return False
+            except (ValueError, AttributeError):
+                pass
+    return True
+
+
+async def read_cache_interceptor(
+    request: MCPToolCallRequest,
+    handler: Callable[[MCPToolCallRequest], Awaitable[Any]],
+) -> Any:
+    """Serve identical direct reads within one run from the run's cache (context.ReadCache).
+    Keyed by user + server + tool + arguments; the cache itself is per run, so a new user turn
+    always reads live."""
+    stats = current_stats()
+    if stats is None or (request.server_name, request.name) not in CACHEABLE_READS:
+        return await handler(request)
+    user = current_user()
+    key = (user.sub if user else None, request.server_name, request.name,
+           json.dumps(request.args or {}, sort_keys=True, default=str))
+    result, hit = await stats.reads.get_or_call(key, lambda: handler(request), keep=_cacheable_result)
+    if hit:
+        log.info("read cache hit server=%s tool=%s", request.server_name, request.name)
+    return result.model_copy(deep=True) if isinstance(result, CallToolResult) else result
+
+
 def server_of(tool_name: str) -> str | None:
     for s in (*SOURCE_SERVERS, HISTORY_SERVER):
         if tool_name.startswith(s + "_"):
@@ -96,7 +141,7 @@ class ToolRegistry:
         self._lock = asyncio.Lock()
         self.client = MultiServerMCPClient(
             connections(settings, self.servers),
-            tool_interceptors=[error_mapping_interceptor],
+            tool_interceptors=[error_mapping_interceptor, read_cache_interceptor],
             tool_name_prefix=True,
         )
 

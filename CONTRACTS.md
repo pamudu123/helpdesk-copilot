@@ -226,6 +226,28 @@ Decision (user, 2 Dec 2026): simple turns must not pay for the full investigatio
   citation check on `render_ui`.
 - The route is private state (`route`), never streamed. The progress list shows `Quick answer` and/or
   `Full investigation`; the web uses these labels for "Answered in 8.2s · quick answer" under each reply.
+## 9b. Speed: progressive answers, routing rules, read cache
+
+- **Progressive answer cards** (`agent/agui.py`, `agent/a2ui.py`): a `render_ui` call is no longer held until the
+  model finishes. Its argument stream is parsed as it arrives; each component is checked (§11 trust rules) as soon as
+  it is complete and forwarded as its own `updateComponents` operation, so the runtime renders it at once. Nothing
+  unchecked is ever forwarded. `Gaps` (with the removed-citation lines) is sent last. Canonical checked form, also
+  stored in the checkpoint: `createSurface` without components, then one `updateComponents` per component;
+  `target` is always `"chat"`. The streamed arguments equal `check_render_ui()` of the whole call (tested; a
+  mismatch is logged at run end). `show_answer` / `ask_scope` stay held. `app.run_log.detail.first_answer_ms` =
+  time to the first visible checked component. Live (2 Dec 2026, CS0012345, deep path): first card 45.4 s, whole
+  answer 63.0 s.
+- **Routing rules** (`router.rule_route`, logged by `agent.router` with rule/classifier, reason and time): counts
+  with a stated period plus product / priority / group or a "by <field>" split → **quick** (one
+  `servicenow_aggregate_cases` call, chart + table); how-to, topic search, counts joined to Jira / fix versions /
+  documents, and first-message counts without such a scope (scope form) → **deep**; field questions about a named
+  record (`PORT-4821`, `CS…`, `DOC-…`) → **quick**; everything else → classifier. Evaluation list:
+  `agent/tests/test_router.py::ROUTE_EVAL`.
+- **Read cache** (`mcp_tools.read_cache_interceptor`, `context.ReadCache`): identical `get_case`, `get_case_notes`,
+  `get_issue`, `get_issue_links`, `get_document` and `history get_links` calls within one run are fetched once
+  (60 s, key = user + tool + args; concurrent identical calls share one request; errors are never cached). The cache
+  belongs to the run, so every new user turn reads live and nothing is shared across users.
+  `app.run_log.detail.read_cache_hits` counts hits.
 
 ## 10. Synthetic data — planted facts everyone relies on
 
@@ -322,3 +344,4 @@ Before a `render_ui` call reaches the UI it is **held and checked** like `show_a
 - `SimilarCases` items with `redacted: true` lose any `id`;
 - `IssueCard.link_id` must be a link id present in the register; otherwise it is removed;
 - record URLs/links in components must be relative `/records/...`.
+- the check runs per component while the call streams (§9b); only checked components reach the UI.

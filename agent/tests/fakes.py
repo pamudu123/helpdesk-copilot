@@ -102,6 +102,7 @@ class FakeSources:
 
     def __init__(self, token_owner: dict[str, str] | None = None):
         self.seen_auth: list[str | None] = []
+        self.reads: list[tuple[str, str]] = []  # (tool, record id) of every get_case / get_issue served
         self.down: set[str] = set()
         self.port = _free_port()
         self.url = f"http://127.0.0.1:{self.port}"
@@ -131,6 +132,7 @@ class FakeSources:
 
         @sn.tool()
         def get_case(number: str) -> dict:
+            outer.reads.append(("get_case", number))
             if (g := guard("servicenow")):
                 return g
             if number != "CS0012345":
@@ -166,6 +168,7 @@ class FakeSources:
 
         @jr.tool()
         def get_issue(key: str) -> dict:
+            outer.reads.append(("get_issue", key))
             if (g := guard("jira")):
                 return g
             if key.startswith("SEC-"):

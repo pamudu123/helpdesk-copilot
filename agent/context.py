@@ -7,11 +7,52 @@ for this request see this request's token and no other.
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Iterator
+from typing import Any, Awaitable, Callable, Hashable, Iterator
+
+
+class ReadCache:
+    """Identical direct reads within one run (one user turn, one user) are fetched once.
+
+    Lives on the run's RunStats, so it is never shared across users, threads or turns: a new
+    user turn is a new request with an empty cache, which keeps "re-read current facts (status,
+    SLA) each turn" true. Within the run an entry lives `ttl_s` seconds. Concurrent identical
+    calls (parallel subagents) share one in-flight request. Only successful results are kept
+    (`keep(result)`); errors such as source_unavailable are never cached."""
+
+    def __init__(self, ttl_s: float = 60.0, clock: Callable[[], float] = time.monotonic):
+        self.ttl_s = ttl_s
+        self.clock = clock
+        self.hits = 0
+        self.misses = 0
+        self._entries: dict[Hashable, tuple[float, asyncio.Future]] = {}
+
+    async def get_or_call(self, key: Hashable, call: Callable[[], Awaitable[Any]],
+                          keep: Callable[[Any], bool] = lambda _r: True) -> tuple[Any, bool]:
+        """(result, hit). The same result object is returned to every caller: do not mutate it."""
+        now = self.clock()
+        entry = self._entries.get(key)
+        if entry is not None and entry[0] > now:
+            self.hits += 1
+            return await asyncio.shield(entry[1]), True
+        self.misses += 1
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._entries[key] = (now + self.ttl_s, fut)
+        try:
+            result = await call()
+        except BaseException as exc:
+            self._entries.pop(key, None)
+            fut.set_exception(exc)
+            fut.exception()  # mark retrieved: nobody may be waiting
+            raise
+        if not keep(result):
+            self._entries.pop(key, None)
+        fut.set_result(result)
+        return result, False
 
 
 @dataclass
@@ -20,12 +61,14 @@ class RunStats:
 
     started: float = field(default_factory=time.perf_counter)
     first_event_ms: int | None = None
+    first_answer_ms: int | None = None  # first checked answer component sent (render_ui)
     tool_calls: int = 0
     model_calls: int = 0
     tokens_in: int = 0
     tokens_out: int = 0
     tool_errors: int = 0
     citations_removed: int = 0
+    reads: ReadCache = field(default_factory=ReadCache)
 
     def elapsed_ms(self) -> int:
         return int((time.perf_counter() - self.started) * 1000)
