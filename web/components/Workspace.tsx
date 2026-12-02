@@ -19,7 +19,7 @@ import { lastUserId, trackTurnTimings, type TurnTimings } from "@/lib/turn-timin
 import { askScopeParams, showAnswerParams } from "@/lib/schemas";
 import { AGENT_NAME, type AgentState, type Answer, type AskScopeArgs } from "@/lib/types";
 import { AnswerView } from "./answer/AnswerView";
-import { groupTurns, hideReasoning, TurnsContext } from "./ChatTurns";
+import { groupTurns, hideReasoning, TurnsContext, userQuestions } from "./ChatTurns";
 import { postReview } from "./answer/EngineeringCard";
 import { EvidenceProvider } from "./citations";
 import { ScopeForm } from "./ScopeForm";
@@ -221,8 +221,14 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
     return () => sub.unsubscribe();
   }, [agent]);
   const turns = useMemo(
-    () => ({ timings, latestUserId: lastUserId(agent.messages ?? []), isRunning: agent.isRunning }),
-    [timings, agent.messages, agent.isRunning],
+    () => ({
+      timings,
+      latestUserId: lastUserId(agent.messages ?? []),
+      isRunning: agent.isRunning,
+      threadId,
+      questions: userQuestions(agent.messages ?? []),
+    }),
+    [timings, agent.messages, agent.isRunning, threadId],
   );
 
   const onToggleHistory = useCallback(

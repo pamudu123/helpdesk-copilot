@@ -8,6 +8,7 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "."),
       "maplibre-gl": path.resolve(import.meta.dirname, "lib/stubs/maplibre-gl.ts"),
+      "server-only": path.resolve(import.meta.dirname, "lib/stubs/server-only.ts"),
     },
   },
   test: {

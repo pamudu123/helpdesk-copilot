@@ -1,4 +1,4 @@
-"""REST endpoints: health, record viewer, link review, demo controls (CONTRACTS.md section 8)."""
+"""REST endpoints: health, record viewer, link review, answer feedback, demo controls (CONTRACTS.md sections 8, 9b)."""
 from __future__ import annotations
 
 import hmac
@@ -13,7 +13,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from .auth import User
-from .db import rows
+from .db import one, rows
 from .evidence import SOURCES, error, iso, jsonable, record_url
 from .runtime import SERVERS, rt
 from .servers import jira as jira_srv
@@ -120,6 +120,84 @@ async def review_link(request: Request) -> JSONResponse:
     log.info("link_review", extra={"fields": {"user": user.sub, "link_id": link_id, "decision": decision}})
     return JSONResponse({"link_id": link_id, "status": decision})
 
+FEEDBACK_REASONS = ("wrong_facts", "missing_information", "wrong_citation", "too_slow", "not_useful", "other")
+QUESTION_MAX = 500
+COMMENT_MAX = 2000
+
+
+def parse_feedback(body: Any) -> dict[str, Any] | str:
+    """Validates a feedback body; returns the clean row or an error message."""
+    if not isinstance(body, dict):
+        return "expected a JSON object"
+
+    def ident(name: str) -> str | None:
+        v = body.get(name)
+        return v.strip() if isinstance(v, str) and 0 < len(v.strip()) <= 200 else None
+
+    thread_id, message_id = ident("thread_id"), ident("user_message_id")
+    if not thread_id or not message_id:
+        return "thread_id and user_message_id are required (1-200 chars)"
+    rating = body.get("rating")
+    if rating not in ("up", "down"):
+        return "rating must be 'up' or 'down'"
+    reasons = body.get("reasons") or []
+    if not isinstance(reasons, list) or any(r not in FEEDBACK_REASONS for r in reasons):
+        return f"reasons must be a list of {list(FEEDBACK_REASONS)}"
+    reasons = [] if rating == "up" else sorted(set(reasons), key=FEEDBACK_REASONS.index)
+    comment = body.get("comment")
+    if comment is not None and not isinstance(comment, str):
+        return "comment must be a string"
+    comment = (comment or "").strip()[:COMMENT_MAX] or None
+    if rating == "up":
+        comment = None
+    question = body.get("question")
+    question = (question.strip()[:QUESTION_MAX] or None) if isinstance(question, str) else None
+    route = body.get("route")
+    if route not in (None, "quick", "deep"):
+        return "route must be 'quick' or 'deep'"
+    duration = body.get("duration_ms")
+    if duration is not None and (isinstance(duration, bool) or not isinstance(duration, (int, float))
+                                 or not 0 <= duration < 86_400_000):
+        return "duration_ms must be a non-negative number"
+    return {"thread_id": thread_id, "user_message_id": message_id, "question": question, "rating": rating,
+            "reasons": reasons, "comment": comment, "route": route,
+            "duration_ms": None if duration is None else int(duration)}
+
+
+async def save_feedback(request: Request) -> JSONResponse:
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    parsed = parse_feedback(body)
+    if isinstance(parsed, str):
+        return JSONResponse(error("bad_request", parsed), status_code=400)
+    user = _user(request)
+
+    def work(conn: Connection) -> dict[str, Any] | None:
+        # user_id defaults to auth.uid(); RLS only lets a user insert / update their own row.
+        return one(conn, """
+            insert into app.feedback (thread_id, user_message_id, question, rating, reasons, comment, route, duration_ms)
+            values (%(thread_id)s, %(user_message_id)s, %(question)s, %(rating)s, %(reasons)s, %(comment)s,
+                    %(route)s, %(duration_ms)s)
+            on conflict (user_id, user_message_id) do update set
+              rating = excluded.rating, reasons = excluded.reasons, comment = excluded.comment,
+              question = coalesce(excluded.question, app.feedback.question),
+              route = coalesce(excluded.route, app.feedback.route),
+              duration_ms = coalesce(excluded.duration_ms, app.feedback.duration_ms), updated_at = now()
+            returning id, rating, reasons, comment, created_at, updated_at""", parsed)
+
+    try:
+        row = await anyio.to_thread.run_sync(lambda: rt().db.as_user(user, work, read_only=False))
+    except psycopg.errors.InsufficientPrivilege:
+        return JSONResponse(error("not_found_or_denied", "feedback not allowed"), status_code=403)
+    except psycopg.errors.ForeignKeyViolation:
+        return JSONResponse(error("not_found_or_denied", "unknown user"), status_code=403)
+    except psycopg.OperationalError:
+        return JSONResponse(error("source_unavailable", "database unavailable"), status_code=503)
+    log.info("feedback", extra={"fields": {"user": user.sub, "rating": parsed["rating"], "route": parsed["route"]}})
+    return JSONResponse(jsonable(row))
+
 
 async def admin_state(request: Request) -> JSONResponse:
     runtime = rt()
@@ -144,5 +222,6 @@ routes = [
     Route("/health", health, methods=["GET"]),
     Route("/records/{source}/{id}", get_record, methods=["GET"]),
     Route("/links/{link_id:int}/review", review_link, methods=["POST"]),
+    Route("/feedback", save_feedback, methods=["POST"]),
     Route("/admin/state", admin_state, methods=["GET", "POST"]),
 ]

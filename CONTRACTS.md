@@ -148,6 +148,7 @@ REST endpoints on the same server (same bearer token):
 | GET | `/health` | `{"status":"ok","servers":{"servicenow":"up|down",...}}` (no auth) |
 | GET | `/records/{source}/{id}` | Full record for the record viewer; 404 if not found or denied |
 | POST | `/links/{link_id}/review` | Body `{"decision":"confirmed|rejected"}` → `intel.review_link` |
+| POST | `/feedback` | Answer rating (§9b) → upsert into `app.feedback` as the user |
 | GET/POST | `/admin/state` | Demo controls. Header `X-Admin-Token`. Body `{"down": {"sharepoint": true}}`. A down server makes every tool return `source_unavailable` |
 
 ## 9. Agent (port 8000)
@@ -226,6 +227,20 @@ Decision (user, 2 Dec 2026): simple turns must not pay for the full investigatio
   citation check on `render_ui`.
 - The route is private state (`route`), never streamed. The progress list shows `Quick answer` and/or
   `Full investigation`; the web uses these labels for "Answered in 8.2s · quick answer" under each reply.
+
+## 9b. Answer feedback
+
+- Under each finished answer, next to "Answered in …", the web shows 👍 / 👎. 👎 is stored at once and opens a small
+  form: Wrong facts, Missing information, Wrong citation, Too slow, Not useful, Other (reason ids `wrong_facts`,
+  `missing_information`, `wrong_citation`, `too_slow`, `not_useful`, `other`) + optional comment. One rating per
+  answer per user; rating again changes it.
+- Browser → `POST /api/feedback` (web, signed-in user) → `POST /feedback` on sources (same bearer) → upsert into
+  `app.feedback` as the user (§4 pattern). Body: `{thread_id, user_message_id, question?, rating: "up"|"down",
+  reasons[], comment?, route?: "quick"|"deep", duration_ms?}`; `user_id` comes from the token (`auth.uid()`), never
+  the body. Question ≤ 500 chars, comment ≤ 2000; a 👍 carries no reasons or comment.
+- `app.feedback` (migration `20261203000010_feedback.sql`): RLS — users read, insert and update only their own rows;
+  no deletes. `app.feedback_summary` (security_invoker view): rating counts and average duration by route; a user
+  sees only their own rows, the service connection sees everyone's (for analytics later).
 
 ## 10. Synthetic data — planted facts everyone relies on
 
