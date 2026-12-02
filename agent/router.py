@@ -66,6 +66,9 @@ ANSWER_TOOLS = frozenset({"render_ui", "show_answer", "ask_scope"})
 
 _CASE_ONLY = re.compile(r"^\s*(?:case\s+)?CS\d{5,}\s*[?.!]*\s*$", re.I)
 _DEEP_WORDS = re.compile(r"\b(why|root[- ]cause|cause[sd]?|similar|draft|escalat\w*|investigat\w*|hypothes\w*)\b", re.I)
+# comparing two cases, and ruling out a cause ("not PORT-4821, what else?") -> re-investigation
+_DEEP_PHRASES = re.compile(r"\b(compar\w*|versus|vs\.?|rule[sd]? out|ruled out|what else|anything else|other causes?|rewrite)\b"
+                           r"|\bnot\s+(?:PORT|BILL|REP|SEC|DOC)-\d+", re.I)
 _SMALL_TALK = re.compile(r"^\s*(hi|hello|hey|thanks|thank you|ok|okay|cool|great|good (morning|afternoon|evening))\b[\s!.?]*$", re.I)
 # How-to questions need documents found by keyword search (deep).
 _HOW_TO = re.compile(r"\b(how (?:do|can|should) (?:we|i|you)|how to|troubleshoot\w*|workarounds?|best way to)\b", re.I)
@@ -129,6 +132,8 @@ def rule_route(text: str, has_history: bool = False) -> tuple[str, str] | None:
         return DEEP, "case investigation"
     if _DEEP_WORDS.search(text):
         return DEEP, "reasoning question"
+    if _DEEP_PHRASES.search(text):
+        return DEEP, "comparison or ruled-out cause"
     if _HOW_TO.search(text):
         return DEEP, "how-to needs document search"
     has_record = bool(_RECORD_ID.search(text))

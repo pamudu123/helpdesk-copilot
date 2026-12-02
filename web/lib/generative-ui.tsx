@@ -3,7 +3,8 @@
 // A2UI catalogue for Case Intelligence (CONTRACTS.md §11). The descriptions below go to the model
 // verbatim in the "Generative UI guide" context entry, so they say when to use each component.
 
-import { createGenerativeUI, standardUI, type GenerativeUIComponentProps } from "@copilotkit/react-core/v2/generative-ui";
+import { createGenerativeUI, standardUI, useGenerativeUIRuntime, type GenerativeUIComponentProps } from "@copilotkit/react-core/v2/generative-ui";
+import { useCallback } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { z } from "zod";
@@ -17,11 +18,12 @@ import {
   TimelineCard,
 } from "@/components/answer/AnswerView";
 import { Card } from "@/components/answer/Card";
+import { CaseCompareCard } from "@/components/answer/CaseCompareCard";
 import { DraftCard } from "@/components/answer/DraftCard";
 import { LinkBadge, postReview, ReviewButtons, type ReviewFn } from "@/components/answer/EngineeringCard";
 import { Cites, CitedText, evidenceHref, useEvidence } from "@/components/citations";
 import { WatchButton } from "@/components/WatchButton";
-import type { Evidence } from "@/lib/types";
+import { AGENT_NAME, type Evidence } from "@/lib/types";
 
 const cites = z.array(z.number().int()).describe("Evidence numbers n backing this item (state.evidence[n-1])").default([]);
 
@@ -81,6 +83,10 @@ export const hypothesisProps = z.object({
   statement: z.string(),
   support: z.array(z.string()).describe("Evidence for, each may cite [n]"),
   against: z.array(z.string()).describe("Evidence against or not yet confirmed"),
+  ruled_out: z
+    .array(z.string())
+    .optional()
+    .describe("Causes the user ruled out in this conversation (e.g. 'PORT-4821 — fix already deployed'), shown struck through"),
   cites,
 });
 
@@ -94,7 +100,33 @@ export const gapsProps = z.object({
 
 export const draftNoteProps = z.object({
   audience: z.string().describe("e.g. L3, customer, team lead"),
+  kind: z
+    .enum(["customer_update", "l3_escalation", "internal_note"])
+    .optional()
+    .describe("customer_update = goes to the customer: no internal notes, no other customers, no unconfirmed cause stated as fact"),
+  tone: z.enum(["formal", "friendly", "brief"]).optional(),
+  case_number: z.string().optional().describe("The case the draft is about, e.g. CS0012345"),
   text: z.string().describe("Plain-text draft; the user edits and copies it, nothing is sent"),
+});
+
+const compareSide = z.object({
+  number: z.string().describe("Case number"),
+  unavailable: z.boolean().optional().describe("true = not found or no access: give only the number, nothing else"),
+  product: z.string().optional(),
+  version: z.string().optional(),
+  priority: z.string().optional(),
+  state: z.string().optional(),
+  symptoms: z.array(z.string()).optional().describe("2-4 short symptom phrases from the case, each may cite [n]"),
+  linked_issues: z.array(z.string()).optional().describe("Jira keys read in this conversation, e.g. PORT-4821"),
+  resolution: z.string().optional(),
+  cites: cites.optional(),
+});
+
+export const caseCompareProps = z.object({
+  left: compareSide,
+  right: compareSide,
+  shared: z.array(z.string()).describe("What both cases have in common, each cited [n]").default([]),
+  different: z.array(z.string()).describe("Where they differ, each cited [n]").default([]),
 });
 
 export const reviewLinkParams = z.object({
@@ -239,7 +271,11 @@ function SimilarCases(p: Props<typeof similarCasesProps>) {
 }
 
 function Hypothesis(p: Props<typeof hypothesisProps>) {
-  return <Hypotheses items={[{ statement: p.statement, support: p.support ?? [], against: p.against ?? [], cites: p.cites ?? [] }]} />;
+  return (
+    <Hypotheses
+      items={[{ statement: p.statement, support: p.support ?? [], against: p.against ?? [], ruled_out: p.ruled_out ?? [], cites: p.cites ?? [] }]}
+    />
+  );
 }
 
 function NextSteps(p: Props<typeof nextStepsProps>) {
@@ -250,8 +286,30 @@ function Gaps(p: Props<typeof gapsProps>) {
   return <GapsCard gaps={p.items ?? []} />;
 }
 
-function DraftNote(p: Props<typeof draftNoteProps>) {
-  return <DraftCard draft={{ audience: p.audience, text: p.text }} />;
+/** Sends a user message to the agent the way a FollowUp pill does (a visible user turn). */
+function useSendFollowUp(): ((message: string) => void) | undefined {
+  const runtime = useGenerativeUIRuntime();
+  const send = useCallback(
+    (message: string) => {
+      void runtime?.forwardEvent({ name: "follow_up", surfaceId: "", componentId: "", userMessage: message, context: { message } }, AGENT_NAME);
+    },
+    [runtime],
+  );
+  return runtime ? send : undefined;
+}
+
+function DraftNote(p: Props<typeof draftNoteProps> & { onRewrite?: (message: string) => void }) {
+  const send = useSendFollowUp();
+  return (
+    <DraftCard
+      draft={{ audience: p.audience, text: p.text, kind: p.kind, tone: p.tone, case_number: p.case_number }}
+      onRewrite={p.onRewrite ?? send}
+    />
+  );
+}
+
+function CaseCompare(p: Props<typeof caseCompareProps>) {
+  return <CaseCompareCard left={p.left} right={p.right} shared={p.shared ?? []} different={p.different ?? []} />;
 }
 
 export const CUSTOM_COMPONENTS = [
@@ -264,6 +322,7 @@ export const CUSTOM_COMPONENTS = [
   "NextSteps",
   "Gaps",
   "DraftNote",
+  "CaseCompare",
 ] as const;
 
 /** Standard components the agent may use (CONTRACTS §11). The rest are omitted to keep the guide small. */
@@ -341,8 +400,15 @@ export const caseUI = createGenerativeUI({
     },
     DraftNote: {
       component: DraftNote,
-      description: "An editable draft (escalation note, customer update) the user copies. Nothing is sent or written anywhere. Use for draft/escalation requests.",
+      description:
+        "An editable draft (customer update, L3 escalation, internal note) the user copies; the user can ask for another tone from the card. Nothing is sent or written anywhere. Use for draft/escalation requests. Set kind, tone and case_number. A customer_update never contains internal work notes, other customers or their cases, or an unconfirmed cause stated as fact.",
       props: draftNoteProps,
+    },
+    CaseCompare: {
+      component: CaseCompare,
+      description:
+        "Two cases side by side (product, version, priority, state, symptoms, linked Jira issues, resolution) plus what they share and where they differ. Use for 'compare CSx with CSy'. A case that was not found or is not accessible gets only {number, unavailable: true}; never describe it.",
+      props: caseCompareProps,
     },
   },
 });

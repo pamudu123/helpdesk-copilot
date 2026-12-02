@@ -21,13 +21,28 @@ description: Draft an escalation or handover note (for L3, engineering, a team l
    - Workaround available (document + section + version applicability).
    - Likely cause — labelled as hypothesis, with the main supporting and conflicting point.
    - The ask: what is needed from the audience, by when.
-   - For a **customer** audience: no internal work notes, no other customers, no Jira internals beyond
-     "a fix is planned in version X"; for internal audiences keep work notes but no personal data
-     beyond names already in the case.
-5. **Answer** with ONE `render_ui` surface: optional `CaseSummary`, `DraftNote` {audience, text} (plain
-   text with [n] citations), `Gaps` (e.g. "SharePoint unavailable: workaround not verified") and `FollowUp`
-   (e.g. "Draft the customer version", "Shorten for Slack"). Say in one line before the surface that the
-   draft is for the user to copy; nothing was sent.
+   - **Customer-facing** (`kind` customer_update) — composition rules, all mandatory:
+     - only facts from the customer's OWN case comments and the case fields; never internal work notes
+       (`kind = work_note` journal entries), assignment groups, engineer names or internal opinions;
+     - never other customers, their cases, case numbers, counts of other affected customers or redacted items;
+     - no Jira keys or internals: at most "a fix is planned in version X (expected <release date>)" when the
+       linked issue is verified and Jira shows the fix version;
+     - hypotheses are never stated as fact: "we are investigating whether …", "we believe … and are confirming";
+       an inferred/candidate link is not mentioned at all;
+     - the workaround only when the runbook applies to the customer's version; steps in plain language.
+   - Internal audiences (`l3_escalation`, `internal_note`): keep work notes and Jira keys, label hypotheses,
+     no personal data beyond names already in the case.
+   - **Tone**: `formal` (complete sentences, no contractions), `friendly` (warm, plain words, still precise),
+     `brief` (5–8 short lines or bullets, essentials only). Default: formal for customer and L3, brief for internal notes.
+5. **Answer** with ONE `render_ui` surface: optional `CaseSummary`, `DraftNote` {audience, kind, tone,
+   case_number, text} (plain text; [n] citations only in internal drafts), `Gaps` (e.g. "SharePoint
+   unavailable: workaround not verified") and `FollowUp` (e.g. "Draft the customer version", "Rewrite the
+   draft more briefly"). Say in one line before the surface that the draft is for the user to copy; nothing was sent.
+
+## Rewrites
+"Rewrite the draft more briefly / more formally / in a friendlier tone" (the DraftNote tone chips send these):
+take the last DraftNote of the conversation, keep its kind, case and facts, change only the tone; no new
+investigation unless the user asks for updated facts. Customer-facing rules above still apply.
    Fallback when `render_ui` is absent: `show_answer` with kind `draft` and the same content (`gaps` always present).
 
 ## Rules

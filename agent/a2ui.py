@@ -9,6 +9,13 @@ used for the checkpointed message); both give exactly the same operations (`Rend
 - `IssueCard.link_id` must be a link id present in the register; otherwise it is removed;
 - record links are relative `/records/...` (absolute record URLs are rewritten, other absolute
   URLs are removed);
+- `CaseCompare` sides must be ServiceNow cases in the register (retrieved and accessible in this
+  thread); any other side is shown only as "not found or you do not have access" and the
+  shared/different lists are dropped; linked issues not in the register are removed;
+- customer-facing `DraftNote`s never name other case numbers (replaced by "another case") and get
+  a Gaps warning when they name internal Jira keys;
+- `Hypothesis.ruled_out` always lists the causes the user ruled out in this thread (added to the
+  first Hypothesis of a surface);
 - every created surface that shows records or numbers has a `Gaps` component (added and linked
   from `root` when missing; text-only surfaces such as a greeting get one only when something was removed), and
   removed citations are reported as lines in it. Gaps is always sent last, after every other
@@ -29,15 +36,24 @@ from urllib.parse import urlparse
 _CITE_RE = re.compile(r"\[(\d{1,4})\]")
 _URL_KEYS = {"url", "href", "src", "link_url", "record_url"}
 _LINK_LABELS = {"verified", "inferred", "candidate", "none", "confirmed"}
+_CASE_RE = re.compile(r"\bCS\d{7}\b", re.I)
+_JIRA_RE = re.compile(r"\b(?:PORT|BILL|REP|SEC)-\d+\b", re.I)
+_NO_ACCESS = "not found or you do not have access"
 
 
 class _Ctx:
-    def __init__(self, evidence: Iterable[dict[str, Any]]):
+    def __init__(self, evidence: Iterable[dict[str, Any]], excluded: Iterable[str] = ()):
         ev = [e for e in evidence if isinstance(e, dict)]
         self.valid = {int(e["n"]) for e in ev if isinstance(e.get("n"), int)}
         self.valid_links = {e["link_id"] for e in ev if isinstance(e.get("link_id"), int)}
+        self.records = {(str(e.get("source")), str(e.get("id")).upper()) for e in ev if e.get("id")}
+        self.excluded = [str(x) for x in excluded if isinstance(x, str) and x.strip()]
         self.removed: set[int] = set()
         self.fixes: list[str] = []
+        self.notes: list[str] = []  # reported as Gaps lines
+
+    def has(self, source: str, rid: Any) -> bool:
+        return isinstance(rid, str) and (source, rid.strip().upper()) in self.records
 
     def clean_text(self, text: str) -> str:
         def repl(m: re.Match[str]) -> str:
@@ -122,7 +138,91 @@ def _walk(node: Any, ctx: _Ctx, key: str | None = None) -> Any:
     if out.get("component") == "IssueCard" and "link_id" in out:
         if not (isinstance(out["link_id"], int) and out["link_id"] in ctx.valid_links):
             out.pop("link_id", None)
+    if out.get("component") == "CaseCompare":
+        _check_compare(out, ctx)
+    if out.get("component") == "DraftNote":
+        _check_draft(out, ctx)
     return out
+
+
+# -- CaseCompare --------------------------------------------------------------------------------
+
+def _check_compare(comp: dict[str, Any], ctx: _Ctx) -> None:
+    """Both sides must be cases retrieved (so accessible) in this thread; anything else is hidden."""
+    hidden = False
+    for side_key in ("left", "right"):
+        raw = comp.get(side_key)
+        side = dict(raw) if isinstance(raw, dict) else {}
+        number = side.get("number").strip() if isinstance(side.get("number"), str) else ""
+        if side.get("redacted") is True or side.get("unavailable") is True or not ctx.has("servicenow", number):
+            label = number.upper() if _CASE_RE.fullmatch(number) else "A case"
+            comp[side_key] = {"number": label, "unavailable": True}
+            ctx.notes.append(f"{label}: {_NO_ACCESS} — not compared.")
+            hidden = True
+            continue
+        issues = side.get("linked_issues")
+        if isinstance(issues, list):
+            kept = []
+            for key in issues:
+                if isinstance(key, str) and ctx.has("jira", key):
+                    kept.append(key)
+                elif isinstance(key, str):
+                    ctx.notes.append(f"Linked issue {key} of {number}: {_NO_ACCESS}, or not read in this conversation — not shown.")
+            side["linked_issues"] = kept
+        comp[side_key] = side
+    if hidden:
+        # what the two cases share or differ in would describe the hidden case
+        comp["shared"] = []
+        comp["different"] = []
+
+
+# -- DraftNote ----------------------------------------------------------------------------------
+
+def _customer_facing(comp: dict[str, Any]) -> bool:
+    kind = str(comp.get("kind") or "").lower()
+    if kind:
+        return kind == "customer_update"
+    return "customer" in str(comp.get("audience") or "").lower()
+
+
+def _check_draft(comp: dict[str, Any], ctx: _Ctx) -> None:
+    text = comp.get("text")
+    if not isinstance(text, str) or not _customer_facing(comp):
+        return
+    own = comp.get("case_number") if isinstance(comp.get("case_number"), str) else ""
+    if not own:
+        first = _CASE_RE.search(text)
+        own = first.group(0) if first else ""
+    own = own.strip().upper()
+    others: list[str] = []
+
+    def repl(m: re.Match[str]) -> str:
+        if m.group(0).upper() == own:
+            return m.group(0)
+        others.append(m.group(0).upper())
+        return "another case"
+
+    comp["text"] = _CASE_RE.sub(repl, text)
+    if others:
+        ctx.notes.append("Customer draft: removed other case numbers (" + ", ".join(sorted(set(others)))
+                         + ") — a customer update never names other cases.")
+    keys = sorted({k.upper() for k in _JIRA_RE.findall(comp["text"])})
+    if keys:
+        ctx.notes.append("Customer draft names internal Jira issue(s) " + ", ".join(keys)
+                         + " — prefer \"a fix is planned in version X\" before sending.")
+
+
+# -- Hypothesis: causes the user ruled out ------------------------------------------------------
+
+def _apply_ruled_out(comp: dict[str, Any], ctx: _Ctx) -> None:
+    """Add the thread's ruled-out causes that this Hypothesis does not list yet."""
+    if not ctx.excluded:
+        return
+    cur = comp.get("ruled_out") if isinstance(comp.get("ruled_out"), list) else []
+    listed = " ".join(str(x) for x in cur).lower()
+    missing = [c for c in ctx.excluded if c.lower() not in listed]
+    if missing:
+        comp["ruled_out"] = [*cur, *(f"{c} (ruled out by you)" for c in missing)]
 
 
 def _operations(args: dict[str, Any]) -> list[Any]:
@@ -158,12 +258,27 @@ def _gap_lines(ctx: _Ctx) -> list[str]:
     if ctx.removed:
         nums = ", ".join(f"[{n}]" for n in sorted(ctx.removed))
         lines.append(f"Citation check: removed {nums} — not an evidence item retrieved in this conversation.")
+    for note in ctx.notes:
+        if note not in lines:
+            lines.append(note)
     return lines
+
+
+def _not_yet_said(existing: list[str], lines: list[str]) -> list[str]:
+    """Skip an access note the model already wrote ("CS0011902 was not found or you do not have access")."""
+    out = []
+    for line in lines:
+        m = re.match(rf"(CS\d{{7}}): {_NO_ACCESS}", line)
+        if m and any(m.group(1) in e.upper() and "access" in e.lower() for e in existing):
+            continue
+        out.append(line)
+    return out
 
 
 # Components that present records or computed numbers: an answer showing them always gets Gaps.
 _EVIDENCE_COMPONENTS = frozenset({"CaseSummary", "Timeline", "IssueCard", "DocumentCard", "SimilarCases",
-                                  "Hypothesis", "NextSteps", "DraftNote", "Table", "Chart"})
+                                  "Hypothesis", "NextSteps", "DraftNote", "Table", "Chart",
+                                  "CaseCompare"})
 
 
 class _Surface:
@@ -175,6 +290,7 @@ class _Surface:
         self.ids: list[str] = []
         self.follow_ups: set[str] = set()
         self.has_evidence = False
+        self.hypothesis_seen = False  # ruled-out causes go on the first Hypothesis
 
 
 def _uc(sid: str, components: list[dict[str, Any]]) -> dict[str, Any]:
@@ -194,8 +310,8 @@ class RenderChecker:
     Any other op is checked and passed as one op.
     """
 
-    def __init__(self, evidence: Iterable[dict[str, Any]]):
-        self.ctx = _Ctx(evidence)
+    def __init__(self, evidence: Iterable[dict[str, Any]], excluded: Iterable[str] = ()):
+        self.ctx = _Ctx(evidence, excluded)
         self.surfaces: dict[str, _Surface] = {}
 
     @property
@@ -286,6 +402,9 @@ class RenderChecker:
         name = c.get("component")
         if name in _EVIDENCE_COMPONENTS:
             surf.has_evidence = True
+        if name == "Hypothesis" and not surf.hypothesis_seen:
+            surf.hypothesis_seen = True
+            _apply_ruled_out(c, self.ctx)
         if name == "FollowUp" and isinstance(cid, str):
             surf.follow_ups.add(cid)
         if name == "Gaps":
@@ -338,13 +457,15 @@ class RenderChecker:
             for part in key[:-1]:
                 target = target.get(part) if isinstance(target, dict) else None
             if isinstance(target, dict) and isinstance(target.get(key[-1]), list):
+                add = _not_yet_said([str(x) for x in target[key[-1]]], add)
                 if not add:
                     return [_uc(sid, [gaps])]
                 value = [str(x) for x in target[key[-1]]] + add  # emitted ops are never mutated
                 return [{"version": VERSION, "updateDataModel": {"surfaceId": sid, "path": "/" + "/".join(key), "value": value}},
                         _uc(sid, [gaps])]
             return [_uc(sid, [{**gaps, "items": list(add)}])]
-        return [_uc(sid, [{**gaps, "items": ([str(x) for x in items] if isinstance(items, list) else []) + add}])]
+        existing = [str(x) for x in items] if isinstance(items, list) else []
+        return [_uc(sid, [{**gaps, "items": existing + _not_yet_said(existing, add)}])]
 
     # -- whole op ---------------------------------------------------------------------------------
     def feed_op(self, op: Any) -> list[dict[str, Any]]:
@@ -378,8 +499,10 @@ def _split_plan(op: Any):
             {k: body[k] for k in keys[j + 1:]})
 
 
-def check_render_ui(args: Any, evidence: Iterable[dict[str, Any]]) -> tuple[dict[str, Any], list[int]]:
+def check_render_ui(args: Any, evidence: Iterable[dict[str, Any]],
+                    excluded: Iterable[str] | None = None) -> tuple[dict[str, Any], list[int]]:
     """Return (checked_args, removed_citation_numbers). Never raises on odd input.
+    `excluded`: causes the user ruled out in this thread (private state `excluded_causes`).
 
     The result is the canonical checked form (see RenderChecker); a progressive stream of the
     same call (RenderStream) emits exactly these operations, in this order."""
@@ -389,7 +512,7 @@ def check_render_ui(args: Any, evidence: Iterable[dict[str, Any]]) -> tuple[dict
         except ValueError:
             args = {}
     args = args if isinstance(args, dict) else {}
-    checker = RenderChecker(evidence)
+    checker = RenderChecker(evidence, excluded or ())
     out: list[dict[str, Any]] = []
     for op in _operations(args):
         out.extend(checker.feed_op(op))
@@ -539,9 +662,10 @@ class RenderStream:
 
     PREFIX = '{"target": "chat", "operations": ['
 
-    def __init__(self, evidence: Iterable[dict[str, Any]]):
+    def __init__(self, evidence: Iterable[dict[str, Any]], excluded: Iterable[str] = ()):
         self.evidence = [e for e in evidence if isinstance(e, dict)]
-        self.checker = RenderChecker(self.evidence)
+        self.excluded = [str(x) for x in excluded]
+        self.checker = RenderChecker(self.evidence, self.excluded)
         self.scanner = _JsonScanner(self._on_start, self._on_end)
         self.raw = ""
         self.ops: list[dict[str, Any]] = []  # checked ops forwarded so far
@@ -634,7 +758,7 @@ class RenderStream:
         out = "" if self.started else self.PREFIX
         self.started = True
         if not self._ops_streamed:
-            checked, removed = check_render_ui(self.raw, self.evidence)
+            checked, removed = check_render_ui(self.raw, self.evidence, self.excluded)
             out += self._emit(checked["operations"])
             return out + "]}", {"target": "chat", "operations": self.ops}, removed
         pending, self._pending = self._pending, []

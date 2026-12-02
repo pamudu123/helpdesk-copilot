@@ -61,7 +61,7 @@ export type Answer = {
     similarity?: number;
     cites: number[];
   }[];
-  hypotheses?: { statement: string; support: string[]; against: string[]; cites: number[] }[];
+  hypotheses?: { statement: string; support: string[]; against: string[]; ruled_out?: string[]; cites: number[] }[];
   next_steps?: { action: string; cites: number[] }[];
   table?: { columns: string[]; rows: (string | number)[][]; note?: string };
   chart?: {
@@ -70,9 +70,12 @@ export type Answer = {
     series: { name: string; values: number[] }[];
     labels: string[];
   };
-  draft?: { audience: string; text: string };
+  draft?: { audience: string; text: string; kind?: DraftKind; tone?: DraftTone; case_number?: string };
   gaps: string[];
 };
+
+export type DraftKind = "customer_update" | "l3_escalation" | "internal_note";
+export type DraftTone = "formal" | "friendly" | "brief";
 
 export type ScopeField = { name: string; label: string; options: string[]; default?: string };
 export type AskScopeArgs = { question: string; fields: ScopeField[] };

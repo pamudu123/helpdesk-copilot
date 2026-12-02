@@ -169,3 +169,185 @@ export const analyticsSurfaceOps: Op[] = [
     },
   },
 ];
+
+/** "Compare CS0012345 with CS0011902": both cases readable. */
+export const compareSurfaceOps: Op[] = [
+  {
+    version: "1.0",
+    createSurface: {
+      surfaceId: "fixture-compare",
+      components: [{ id: "root", component: "Column", children: ["verdict", "cmp", "gaps", "follow"] }],
+    },
+  },
+  {
+    version: "1.0",
+    updateComponents: {
+      surfaceId: "fixture-compare",
+      components: [
+        { id: "verdict", component: "Text", text: "Assessment: likely the same refresh-token problem; CS0011902 was resolved with the runbook workaround [3][4]." },
+        {
+          id: "cmp",
+          component: "CaseCompare",
+          left: {
+            number: "CS0012345",
+            product: "Portal",
+            version: "8.2.1",
+            priority: "P2",
+            state: "In Progress",
+            symptoms: ["Signed out after session expiry [1]", "Cannot sign back in [1]"],
+            linked_issues: ["PORT-4821"],
+            cites: [1],
+          },
+          right: {
+            number: "CS0011902",
+            product: "Portal",
+            version: "8.2.0",
+            priority: "P3",
+            state: "Resolved",
+            symptoms: ["Session drops when token refresh fails after inactivity [4]"],
+            linked_issues: [],
+            resolution: "Idle timeout extended per runbook section 4 [3][4]",
+            cites: [4],
+          },
+          shared: ["Session ends after an idle period [1][4]", "Portal 8.2.x [1][4]"],
+          different: ["CS0011902 is on 8.2.0 and resolved [4]", "Only CS0012345 references PORT-4821 [1][2]"],
+        },
+        { id: "gaps", component: "Gaps", items: [] },
+        {
+          id: "follow",
+          component: "FollowUp",
+          items: [
+            { label: "Apply the same fix?", message: "Does the CS0011902 workaround apply to CS0012345?" },
+            { label: "Draft customer update", message: "Draft a customer update for CS0012345" },
+          ],
+        },
+      ],
+    },
+  },
+];
+
+/** The same compare after the trust check hid an inaccessible case (CS0012477, CUST-006). */
+export const compareDeniedSurfaceOps: Op[] = [
+  {
+    version: "1.0",
+    createSurface: {
+      surfaceId: "fixture-compare-denied",
+      components: [{ id: "root", component: "Column", children: ["cmp", "gaps", "follow"] }],
+    },
+  },
+  {
+    version: "1.0",
+    updateComponents: {
+      surfaceId: "fixture-compare-denied",
+      components: [
+        {
+          id: "cmp",
+          component: "CaseCompare",
+          left: {
+            number: "CS0012345",
+            product: "Portal",
+            version: "8.2.1",
+            priority: "P2",
+            state: "In Progress",
+            symptoms: ["Signed out after session expiry [1]"],
+            linked_issues: ["PORT-4821"],
+            cites: [1],
+          },
+          right: { number: "CS0012477", unavailable: true },
+          shared: [],
+          different: [],
+        },
+        { id: "gaps", component: "Gaps", items: ["CS0012477: not found or you do not have access — not compared."] },
+        { id: "follow", component: "FollowUp", items: [{ label: "Similar cases", message: "Find cases similar to CS0012345" }] },
+      ],
+    },
+  },
+];
+
+/** "Draft a customer update for CS0012345": customer-facing, formal. */
+export const draftSurfaceOps: Op[] = [
+  {
+    version: "1.0",
+    createSurface: {
+      surfaceId: "fixture-draft",
+      components: [{ id: "root", component: "Column", children: ["note", "draft", "gaps", "follow"] }],
+    },
+  },
+  {
+    version: "1.0",
+    updateComponents: {
+      surfaceId: "fixture-draft",
+      components: [
+        { id: "note", component: "Text", text: "Draft for you to copy — nothing was sent." },
+        {
+          id: "draft",
+          component: "DraftNote",
+          audience: "Halcyon Health (customer)",
+          kind: "customer_update",
+          tone: "formal",
+          case_number: "CS0012345",
+          text: [
+            "Subject: Update on CS0012345 — sign-in after session expiry",
+            "",
+            "Dear Halcyon Health team,",
+            "",
+            "We are investigating why users are signed out and cannot sign back in after their session expires. A fix is planned in Portal 8.2.3, expected on 15 December 2026.",
+            "",
+            "Until then, extending the idle timeout prevents the problem; we can guide you through the change.",
+            "",
+            "Kind regards,",
+            "Aurelion Support",
+          ].join("\n"),
+        },
+        { id: "gaps", component: "Gaps", items: [] },
+        {
+          id: "follow",
+          component: "FollowUp",
+          items: [
+            { label: "L3 version", message: "Draft the L3 escalation for CS0012345" },
+            { label: "Fix date changed?", message: "Has PORT-4821's fix date changed?" },
+          ],
+        },
+      ],
+    },
+  },
+];
+
+/** "not PORT-4821, what else?": re-investigation with the excluded cause struck through. */
+export const ruleOutSurfaceOps: Op[] = [
+  {
+    version: "1.0",
+    createSurface: {
+      surfaceId: "fixture-rule-out",
+      components: [{ id: "root", component: "Column", children: ["intro", "hyp1", "steps", "gaps", "follow"] }],
+    },
+  },
+  {
+    version: "1.0",
+    updateComponents: {
+      surfaceId: "fixture-rule-out",
+      components: [
+        { id: "intro", component: "Text", text: "Leaving PORT-4821 aside, one other cause fits the evidence [1][6]." },
+        {
+          id: "hyp1",
+          component: "Hypothesis",
+          statement: "SSO sessions ignore the idle timeout (PORT-4790) [6]",
+          support: ["Customer signs in through SSO [1]", "Same Portal 8.2 line [6]"],
+          against: ["Link is inferred, not referenced in the case [6]"],
+          ruled_out: ["PORT-4821 (ruled out by you)"],
+          cites: [1, 6],
+        },
+        { id: "steps", component: "NextSteps", items: [{ action: "Ask the customer whether affected users sign in through SSO.", cites: [1] }] },
+        { id: "gaps", component: "Gaps", items: [] },
+        {
+          id: "follow",
+          component: "FollowUp",
+          items: [
+            { label: "Check PORT-4790", message: "What is the status of PORT-4790?" },
+            { label: "Draft L3 note", message: "Draft the L3 escalation for CS0012345 without PORT-4821" },
+          ],
+        },
+      ],
+    },
+  },
+];

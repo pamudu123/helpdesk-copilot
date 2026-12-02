@@ -3,10 +3,24 @@
 import { CopilotKitProvider } from "@copilotkit/react-core/v2";
 import { GenerativeUISurface, useGenerativeUIRuntime } from "@copilotkit/react-core/v2/generative-ui";
 import { useLayoutEffect } from "react";
-import { analyticsSurfaceOps, caseSurfaceOps } from "@/lib/a2ui-fixtures";
+import {
+  analyticsSurfaceOps,
+  caseSurfaceOps,
+  compareDeniedSurfaceOps,
+  compareSurfaceOps,
+  draftSurfaceOps,
+  ruleOutSurfaceOps,
+} from "@/lib/a2ui-fixtures";
 import { caseUI } from "@/lib/generative-ui";
 
 const THREAD = "dev-preview";
+
+const EXTRA = [
+  { id: "preview-compare", question: "Compare CS0012345 with CS0011902 (A2UI)", ops: compareSurfaceOps },
+  { id: "preview-compare-denied", question: "Compare CS0012345 with CS0012477, no access (A2UI)", ops: compareDeniedSurfaceOps },
+  { id: "preview-draft", question: "Draft a customer update for CS0012345 (A2UI)", ops: draftSurfaceOps },
+  { id: "preview-rule-out", question: "not PORT-4821, what else? (A2UI)", ops: ruleOutSurfaceOps },
+];
 
 /** Feeds fixture A2UI operations straight into the surface manager (no agent, no runtime call). */
 function Surfaces() {
@@ -27,6 +41,7 @@ function Surfaces() {
     };
     feed("preview-case", caseSurfaceOps);
     feed("preview-analytics", analyticsSurfaceOps);
+    for (const ex of EXTRA) feed(ex.id, ex.ops);
   }, [runtime]);
 
   return (
@@ -39,6 +54,12 @@ function Surfaces() {
         <div className="self-end rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white">What breached SLA last quarter? (A2UI)</div>
         <GenerativeUISurface id="preview-analytics" ui={caseUI} autoScroll={false} fallback={<p className="text-xs text-slate-400">Loading surface…</p>} />
       </div>
+      {EXTRA.map((ex) => (
+        <div key={ex.id} className="flex flex-col gap-2">
+          <div className="self-end rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white">{ex.question}</div>
+          <GenerativeUISurface id={ex.id} ui={caseUI} autoScroll={false} fallback={<p className="text-xs text-slate-400">Loading surface…</p>} />
+        </div>
+      ))}
     </div>
   );
 }

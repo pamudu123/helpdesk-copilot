@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { caseUI, CUSTOM_COMPONENTS } from "@/lib/generative-ui";
 
 describe("case-intel catalogue manifest", () => {
-  it("exposes the nine custom components and hides the bound review event", () => {
+  it("exposes the custom components and hides the bound review event", () => {
     const names = Object.keys(caseUI.manifestComponents);
     for (const n of CUSTOM_COMPONENTS) expect(names).toContain(n);
     for (const n of ["Card", "Column", "Row", "Title", "Text", "Markdown", "Badge", "Table", "Chart", "Divider", "Form", "Select", "Button", "FollowUp"]) {

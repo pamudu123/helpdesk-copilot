@@ -43,7 +43,7 @@ function renderNode(node: Node, extra: Record<string, unknown> = {}) {
 const byName = (name: string) => fixtureNodes.filter((n) => n.component === name);
 
 describe("case-intel catalogue", () => {
-  it("registers the nine custom components", () => {
+  it("registers the custom components", () => {
     for (const name of CUSTOM_COMPONENTS) expect(caseUI.components.has(name)).toBe(true);
   });
 
@@ -59,6 +59,9 @@ describe("case-intel catalogue", () => {
     renderNode({ id: "d", component: "DraftNote", audience: "L3", text: "Escalation for CS0012345" });
     covered.add("DraftNote");
     expect(screen.getByLabelText("Draft text")).toBeTruthy();
+    cleanup();
+    renderNode({ id: "c", component: "CaseCompare", left: { number: "CS0012345", unavailable: true }, right: { number: "CS0011902", unavailable: true } });
+    covered.add("CaseCompare");
     expect([...covered].sort()).toEqual([...CUSTOM_COMPONENTS].sort());
   });
 

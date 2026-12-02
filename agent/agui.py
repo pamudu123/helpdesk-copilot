@@ -100,6 +100,7 @@ class CaseIntelAGUIAgent(LangGraphAGUIAgent):
         self._held_ids: set[str] = set()
         self._renders: dict[str, _LiveRender] = {}
         self._model_evidence: list[dict[str, Any]] | None = None
+        self._model_excluded: list[str] = []  # causes the user ruled out (the check uses them too)
         self._ui: dict[str, Any] = {}
         self._thread_config: dict[str, Any] | None = None
 
@@ -114,6 +115,7 @@ class CaseIntelAGUIAgent(LangGraphAGUIAgent):
         self._thread_config = {"configurable": {"thread_id": input.thread_id}}
         self._renders = {}
         self._model_evidence = None
+        self._model_excluded = []
         return await super().prepare_stream(input=input, agent_state=agent_state, config=config)
 
     def get_state_snapshot(self, state: Any) -> Any:
@@ -135,7 +137,7 @@ class CaseIntelAGUIAgent(LangGraphAGUIAgent):
         kind = event.get("event")
         if kind == "on_chat_model_start" and self._is_root_event(event):
             # The register this model call sees (the citation check after it uses the same one).
-            self._model_evidence = await self._checkpoint_evidence()
+            self._model_evidence, self._model_excluded = await self._checkpoint_check_inputs()
         async for out in super()._handle_single_event(event, state):
             yield out
             async for extra in self._drain_renders():
@@ -171,6 +173,17 @@ class CaseIntelAGUIAgent(LangGraphAGUIAgent):
         meta = event.get("metadata") or {}
         return "|" not in str(meta.get("checkpoint_ns") or meta.get("langgraph_checkpoint_ns") or "")
 
+    async def _checkpoint_check_inputs(self) -> tuple[list[dict[str, Any]] | None, list[str]]:
+        """(evidence register, ruled-out causes) from the checkpoint: the inputs of the citation check."""
+        if self._thread_config is None:
+            return None, []
+        try:
+            snap = await self.graph.aget_state(self._thread_config)
+        except Exception:  # noqa: BLE001
+            return None, []
+        values = getattr(snap, "values", None) or {}
+        return copy.deepcopy(values.get("evidence") or []), [str(x) for x in (values.get("excluded_causes") or [])]
+
     async def _checkpoint_evidence(self) -> list[dict[str, Any]] | None:
         if self._thread_config is None:
             return None
@@ -188,10 +201,10 @@ class CaseIntelAGUIAgent(LangGraphAGUIAgent):
             if live.done or (not live.chunks and not live.ended and not force):
                 continue
             if live.stream is None:
-                evidence = self._model_evidence
+                evidence, excluded = self._model_evidence, self._model_excluded
                 if evidence is None:
-                    evidence = await self._checkpoint_evidence() or []
-                live.stream = RenderStream(evidence)
+                    evidence, excluded = await self._checkpoint_check_inputs()
+                live.stream = RenderStream(evidence or [], excluded)
                 yield super()._dispatch_event(live.start_event)
             text, live.chunks = "".join(live.chunks), []
             out = live.stream.push(text) if text else ""
