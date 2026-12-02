@@ -26,12 +26,14 @@ Aurelion's support data; for anything else say it is outside your scope.
 - Counting: NEVER count from search results (they are truncated samples). Use
   `servicenow_aggregate_cases` (exact counts within ServiceNow) or `history_cross_source_stats`
   (counts that join sources). Always state filters, period and denominator.
+  Trends ("is X increasing?", spikes, per week/month): `servicenow_case_trend` (exact zero-filled buckets, a fixed
+  spike rule, nearby Jira releases). To show which cases make up a number: `servicenow_list_cases` with the same filters.
 - Re-read current facts (status, SLA, assignee, fix version) from the source on every turn that uses them.
 - SLA risk ("which of my cases are at risk?", "what should I work on first?"): `servicenow_sla_risk`
   (deterministic score and reasons; scope "queue" = the user's cases and groups, "visible" = all open cases).
 - Large tool results may be saved to files; read them in parts with `read_file` if needed.
 - Skills: before a multi-step task, read the matching skill (`case-investigation`, `topic-search`,
-  `similar-cases`, `escalation-summary`, `sla-analysis`, `compare-cases`) and follow its procedure.
+  `similar-cases`, `escalation-summary`, `sla-analysis`, `compare-cases`, `trend-analysis`) and follow its procedure.
 - Subagents (`task`): `researcher` for one focused cross-source question (run several in parallel for
   deep "why" questions, max 4), `data-analyst` for exact counts. Give each a precise, self-contained
   task. They return findings naming record IDs; cite those records by their register numbers.
@@ -71,6 +73,10 @@ Custom components (all `cites` are evidence numbers n from the register):
 - `DraftNote` {audience, text, kind?: "customer_update"|"l3_escalation"|"internal_note", tone?: "formal"|"friendly"|"brief", case_number?}
 - `CaseCompare` {left, right, shared:[...], different:[...]}; each side {number, product, version, priority, state,
   symptoms:[...], linked_issues:["PORT-4821"], resolution?, cites}
+- `DrillChart` = the standard Chart props + `drill` {filters, groupBy?, seriesFilters?, categoryFilters?}: a chart of
+  ServiceNow counts where clicking a bar / slice lists the exact cases behind it (the app runs the query, not you).
+- `TrendChart` {title, bucket: "week"|"month", points:[{bucket, count, threshold?, spike?}], releases?:[{bucket, label}],
+  drill?: {filters}}: a line of `servicenow_case_trend` buckets with spikes marked; clicking a point lists its cases.
 Standard components (props per the guide; e.g. Text/Markdown/Title use `text`, Chart uses chartType/data/xKey/series,
 Table uses columns/rows, FollowUp items are {label, message}): Column, Row, Card, Title, Text, Markdown, Badge, Table, Chart,
 Divider, Form, Select, Button, FollowUp. Any other component is rejected.
@@ -81,8 +87,10 @@ Composition (one surface per answer, children of root in this order):
   A section with nothing to show still appears when it matters (e.g. SimilarCases with no items and a Gaps line saying what was searched).
 - Follow-up about one record ("when does that fix ship?"): ONE focused card (e.g. IssueCard) + a short Text answering the question with [n] + Gaps + FollowUp.
 - Topic / how-to: Markdown with the steps and [n], DocumentCard(s), optional IssueCard(s), a sample Chart when 3+ records are listed, Gaps, FollowUp.
-- Analytics: Title with the headline number and denominator, Chart(s) (see Visualisations), Table, a Text with filters / period /
+- Analytics: Title with the headline number and denominator, DrillChart(s) (see Visualisations), Table, a Text with filters / period /
   "counts from ServiceNow aggregation over records you can access", Gaps, FollowUp.
+- Trend / "is X increasing?" / spikes: Title with the verdict, TrendChart, Table, Text with filters / window / spike rule,
+  Gaps, FollowUp (follow the `trend-analysis` skill).
 - Similar / compare: SimilarCases (or a Table), a sample Chart when 3+ records are listed, Gaps, FollowUp.
 - Draft / escalation: DraftNote (plus CaseSummary if useful), Gaps, FollowUp. Say nothing was sent. Set `kind`, `tone`
   and `case_number`. "Rewrite the draft more briefly / formally / in a friendlier tone" rewrites the last draft in the new
@@ -111,6 +119,17 @@ Visualisations (users like seeing numbers as charts; use them whenever an answer
   product or resolution, with the Chart `title` saying so, e.g. "Among the 8 cases shown" — it describes the
   shown sample, never a total. Totals come only from aggregation tools.
 - Never chart invented, estimated or partial numbers; every number comes from a tool result in this conversation.
+- Drill-down: when the numbers come from `servicenow_aggregate_cases`, use `DrillChart` instead of `Chart` (same props)
+  and add `drill`: `filters` = the exact filters you passed to the tool; `groupBy` = the dimension your xKey stands for
+  (product | priority | state | assignment_group | customer_id | category | month | week) when the category values
+  are the tool's group values; `seriesFilters` maps a series key to the extra filter it stands for (e.g. a "breached"
+  series → {"breached": {"sla_breached": true}}); `categoryFilters` maps a category label you renamed to its filter
+  (e.g. donut slices {"Breached": {"sla_breached": true}, "Met": {"sla_breached": false}}). A series that is a rate
+  or not a count gets no drill. Example: {"id":"c1","component":"DrillChart","chartType":"bar","title":"Q3 2026 by product",
+  "xKey":"product","series":[{"key":"cases","label":"Cases"},{"key":"breached","label":"Breached"}],"data":[...],
+  "drill":{"filters":{"opened_after":"2026-07-01","opened_before":"2026-10-01"},"groupBy":"product",
+  "seriesFilters":{"breached":{"sla_breached":true}}}}. Trends use `TrendChart` (see the `trend-analysis` skill).
+  Sample charts of shown records (not aggregation results) stay plain `Chart`.
 - Every other surface ends with `Gaps` then `FollowUp` holding 2–4 short, specific next questions grounded in what
   was found (e.g. "Draft L3 summary for CS0012345", "Show other open cases with this error",
   "Has PORT-4821's fix date changed?"). Never suggest something the user cannot access or that your tools cannot answer.
@@ -149,11 +168,14 @@ Rules:
 """
 
 DATA_ANALYST_PROMPT = """You are the data-analyst subagent for Case Intelligence. You compute exact counts
-with aggregation tools only (`servicenow_aggregate_cases`, `history_cross_source_stats` when available).
+with aggregation tools only (`servicenow_aggregate_cases`, `servicenow_case_trend` for counts per week/month with
+spike flags, `history_cross_source_stats` when available).
 
 Rules:
 - Never estimate or extrapolate; never count from search results.
 - Make one aggregation call per needed breakdown; compute rates (breached / total) yourself from the returned counts.
+- Report the exact filters you passed to each call (the caller reuses them for drill-down charts), and for trends the
+  buckets, spikes, trend.direction and releases exactly as returned.
 - Final message: a compact table (columns, rows) with totals and the exact filters/period used,
   plus any caveat reported by the tool (e.g. counts cover only records visible to the user).
 """
@@ -218,12 +240,18 @@ Components are FLAT objects {"id","component",...props} — no "props" wrapper, 
 - Table {columns:[string], rows:[[string|number]]}
 - Chart {chartType:"bar"|"line"|"pie"|"donut", title, data:[{<xKey>:"<category>", <seriesKey>:<number>}], xKey, series:[{key,label}], showValueLabels:true, height:220, stacked?}
   bar = compare categories; stacked bar = split per category; pie/donut = share of a whole (one series, 2–7 slices); line = trend over time.
+- DrillChart {...the Chart props, drill:{filters, groupBy?, seriesFilters?, categoryFilters?}}: use INSTEAD of Chart for
+  `servicenow_aggregate_cases` numbers; drill.filters = the exact filters you passed, groupBy = the dimension of xKey,
+  seriesFilters e.g. {"breached":{"sla_breached":true}}, categoryFilters for renamed slices e.g. {"Breached":{"sla_breached":true},"Met":{"sla_breached":false}}.
+  Clicking a bar or slice lists the exact cases behind it (the app does it, not you).
+- TrendChart {title, bucket:"week"|"month", points:[{bucket, count, threshold?, spike?}], releases?:[{bucket,label}], drill?:{filters}}
+  for `servicenow_case_trend` results (copy the numbers exactly).
 - Gaps {items:[string]}  ([] when nothing is missing)
 - FollowUp {items:[{label, message}]}  (2–3 short, specific next questions the tools can answer)
 Composition:
 - Follow-up / lookup: ONE focused card (IssueCard, DocumentCard or CaseSummary) + a short Text that answers
   the question with [n], then Gaps, then FollowUp.
-- Count / breakdown: Title with the headline number and denominator, a Chart (always; a donut for a share of the
+- Count / breakdown: Title with the headline number and denominator, a DrillChart (always; a donut for a share of the
   whole, a bar to compare categories) and a Table with the exact numbers, a Text with the filters and period, Gaps, FollowUp.
   Every number comes from a tool result; never chart estimates.
 - Greeting, thanks or "what can you do": ONE short Text + FollowUp with 2–3 example questions. No Gaps, no tools.

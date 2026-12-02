@@ -13,6 +13,9 @@ export function Header({ user }: { user?: { name: string; email: string; title: 
           <nav className="flex items-center gap-3" aria-label="Main">
             <Link href="/" className="text-slate-600 hover:text-blue-700">Chat</Link>
             <Link href="/queue" className="text-slate-600 hover:text-blue-700" data-testid="nav-queue">My queue</Link>
+            {user.title === "Team Lead" && (
+              <Link href="/dashboard" className="text-slate-600 hover:text-blue-700" data-testid="dashboard-link">Dashboard</Link>
+            )}
           </nav>
           <span className="text-slate-700" data-testid="current-user">
             {user.email}

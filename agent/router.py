@@ -59,6 +59,7 @@ DEEP_LABEL = "Full investigation"
 QUICK_TOOLS = frozenset({
     "servicenow_get_case", "servicenow_get_case_notes", "servicenow_check_access", "servicenow_aggregate_cases",
     "servicenow_sla_risk",
+    "servicenow_case_trend", "servicenow_list_cases",
     "jira_get_issue", "jira_get_issue_links", "jira_check_access",
     "sharepoint_get_document", "sharepoint_check_access",
 })

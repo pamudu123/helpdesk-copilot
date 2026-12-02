@@ -1,7 +1,7 @@
 "use client";
 
 import { CopilotKitProvider } from "@copilotkit/react-core/v2";
-import { GenerativeUISurface, useGenerativeUIRuntime } from "@copilotkit/react-core/v2/generative-ui";
+import { GenerativeUISurface, useGenerativeUIFunction, useGenerativeUIRuntime } from "@copilotkit/react-core/v2/generative-ui";
 import { useLayoutEffect } from "react";
 import {
   analyticsSurfaceOps,
@@ -9,8 +9,10 @@ import {
   compareDeniedSurfaceOps,
   compareSurfaceOps,
   draftSurfaceOps,
+  drillSurfaceOps,
   ruleOutSurfaceOps,
 } from "@/lib/a2ui-fixtures";
+import { fetchDrillCases } from "@/lib/drill";
 import { caseUI } from "@/lib/generative-ui";
 
 const THREAD = "dev-preview";
@@ -20,11 +22,14 @@ const EXTRA = [
   { id: "preview-compare-denied", question: "Compare CS0012345 with CS0012477, no access (A2UI)", ops: compareDeniedSurfaceOps },
   { id: "preview-draft", question: "Draft a customer update for CS0012345 (A2UI)", ops: draftSurfaceOps },
   { id: "preview-rule-out", question: "not PORT-4821, what else? (A2UI)", ops: ruleOutSurfaceOps },
+  { id: "preview-drill", question: "Portal SLA Q3 2026, drill-down (A2UI)", ops: drillSurfaceOps },
 ];
 
 /** Feeds fixture A2UI operations straight into the surface manager (no agent, no runtime call). */
 function Surfaces() {
   const runtime = useGenerativeUIRuntime();
+  // Same browser function as the chat: chart clicks list cases with the signed-in user's access.
+  useGenerativeUIFunction(caseUI, "drillCases", (args) => fetchDrillCases(args));
   useLayoutEffect(() => {
     if (!runtime) return;
     runtime.manager.setActiveThread(THREAD);
@@ -55,7 +60,7 @@ function Surfaces() {
         <GenerativeUISurface id="preview-analytics" ui={caseUI} autoScroll={false} fallback={<p className="text-xs text-slate-400">Loading surface…</p>} />
       </div>
       {EXTRA.map((ex) => (
-        <div key={ex.id} className="flex flex-col gap-2">
+        <div key={ex.id} className="flex flex-col gap-2" data-testid={ex.id}>
           <div className="self-end rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white">{ex.question}</div>
           <GenerativeUISurface id={ex.id} ui={caseUI} autoScroll={false} fallback={<p className="text-xs text-slate-400">Loading surface…</p>} />
         </div>

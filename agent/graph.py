@@ -21,7 +21,7 @@ from .router import QuickAwareSkillsMiddleware, RouterMiddleware
 from .state import CaseIntelState
 
 AGENT_NAME = "case_intel"
-ANALYST_TOOLS = {"servicenow_aggregate_cases", "history_cross_source_stats"}
+ANALYST_TOOLS = {"servicenow_aggregate_cases", "servicenow_case_trend", "history_cross_source_stats"}
 
 # No general-purpose subagent (only researcher + data-analyst) and no shell `execute` tool.
 _PROFILE = HarnessProfile(

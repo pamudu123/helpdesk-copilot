@@ -127,7 +127,9 @@ Mounted paths: `/servicenow/mcp`, `/jira/mcp`, `/sharepoint/mcp`, `/history/mcp`
 | servicenow | `get_case` | `number` | evidence item with full fields + `fields.journal_counts` |
 | servicenow | `get_case_notes` | `number, include_work_notes=true, limit=50, cursor=null` | list of journal evidence items, oldest first |
 | servicenow | `search_cases` | `query, customer_id?, product?, version?, state?, priority?, opened_after?, opened_before?, limit=10, cursor?` | list; **keyword (full-text) only** |
-| servicenow | `aggregate_cases` | `group_by: [product|priority|state|assignment_group|customer_id|category|month], filters: {product?, state?, priority?, sla_breached?, opened_after?, opened_before?, assignment_group?}` | `{"rows":[{"group":{...},"count":n}], "total": n, "filters": {...}}` exact counts over records the user can see |
+| servicenow | `aggregate_cases` | `group_by: [product|priority|state|assignment_group|customer_id|category|month|week], filters: {product?, state?, priority?, sla_breached?, opened_after?, opened_before?, assignment_group?}` | `{"rows":[{"group":{...},"count":n}], "total": n, "filters": {...}}` exact counts over records the user can see. `week` = Monday of the ISO week, `YYYY-MM-DD` |
+| servicenow | `list_cases` | `filters: {…aggregate filters, customer_id?, category?, subcategory?, version?, text?, month? (YYYY-MM), week? (Monday YYYY-MM-DD), open_only?}, sort=opened_desc|opened_asc|priority, limit=25 (≤100), cursor?` | list of case evidence items; **exact SQL filter, not a search**: `total` equals the matching `aggregate_cases` count. Unknown filter keys → `bad_request` |
+| servicenow | `case_trend` | `bucket: week|month, filters?: (as list_cases; opened_after/opened_before set the window), periods?` (default 26 weeks / 12 months up to 2026-12-02) | `{"buckets":[{"bucket","start","count","baseline","threshold","spike","partial"?, "nearby_releases"?}], "total", "spikes":[...], "trend":{"direction","recent_mean","prior_mean","recent_vs_prior_pct","slope_per_bucket"}, "releases":[{"project","version","date","released","bucket"}], "spike_rule", "filters"}`. Zero-filled. **Spike rule**: count > mean + 2 sd of up to the previous 8 buckets (≥ 4 needed) and ≥ 3 above that mean; a partial (unfinished) bucket is never flagged. **Direction**: mean of the last 4 complete buckets vs the 8 before (±25%). Releases: Jira versions released in the window (the product's project when `product` is set; omitted with a note when Jira is down) |
 | servicenow | `check_access` | `numbers: [str]` | `{"accessible":[...], "denied":[...]}` |
 | servicenow | `sla_risk` | `scope: "queue"\|"visible"="queue", min_level: "low"\|"medium"\|"high"="low", limit=20` | list of case evidence items, highest risk first, each with `fields.risk` (§8b); plus `by_level`, `scope` |
 | jira | `get_issue` | `key` | evidence item incl. comments (latest 20) and links |
@@ -149,6 +151,8 @@ REST endpoints on the same server (same bearer token):
 | GET | `/health` | `{"status":"ok","servers":{"servicenow":"up|down",...}}` (no auth) |
 | GET | `/records/{source}/{id}` | Full record for the record viewer; 404 if not found or denied |
 | POST | `/links/{link_id}/review` | Body `{"decision":"confirmed|rejected"}` → `intel.review_link` |
+| POST | `/analytics/cases` | Drill-down: body `{"filters": {…list_cases filters}, "cursor"?, "limit"?, "sort"?}` → same shape as `list_cases`. 400 bad filters, 503 when servicenow is down |
+| GET | `/analytics/dashboard?days=90` | Team-lead dashboard (7–730 days up to 2026-12-02). **403 unless `app.app_user.role = 'team_lead'`** (read as the user). Panels `sla_by_group`, `backlog_age` (open cases by age bucket × priority), `by_priority`, `top_issues` (Jira issues by linked cases, from the link index); each chart panel carries a `drill` spec; a panel whose server is down is `{"error": …}` |
 | POST | `/feedback` | Answer rating (§9b) → upsert into `app.feedback` as the user |
 | GET/POST | `/admin/state` | Demo controls. Header `X-Admin-Token`. Body `{"down": {"sharepoint": true}}`. A down server makes every tool return `source_unavailable` |
 | GET | `/queue?scope=queue\|visible` | My queue (§8b): open cases with `risk`, `by_priority`, `by_level`, `user.groups`, `now` |
@@ -182,7 +186,8 @@ REST endpoints on the same server (same bearer token):
 - `GET /health` (no auth).
 - Requires `Authorization: Bearer <jwt>`.
 - Connects to the four MCP servers with the user's token. The `history` server's tools are only offered when `SECONDARY_PATH=on` **and** state `use_history` is not `false`.
-- Skills live in `agent/skills/<name>/SKILL.md`: `case-investigation`, `topic-search`, `similar-cases`, `escalation-summary`, `sla-analysis`, `compare-cases`.
+- Skills live in `agent/skills/<name>/SKILL.md`: `case-investigation`, `topic-search`, `similar-cases`, `escalation-summary`, `sla-analysis`, `compare-cases`, `trend-analysis`.
+- `data-analyst` tools: `servicenow_aggregate_cases`, `servicenow_case_trend`, `history_cross_source_stats`. Quick path also gets `servicenow_case_trend` and `servicenow_list_cases`.
 - Every final answer goes through the citation check: each `[n]` must refer to an evidence item retrieved in this thread and accessible to the user; otherwise the citation is removed and a gap is recorded.
 
 ### Shared state (agent ⇄ UI via AG-UI)
@@ -343,6 +348,8 @@ Decision (user, 2 Dec 2026): every answer is rendered as **A2UI** through Copilo
 | `Gaps` | `items: string[]` (present in every answer that shows records or numbers; `[]` renders "No gaps"; greetings and scope forms have none) |
 | `DraftNote` | `audience, text, kind?: "customer_update"\|"l3_escalation"\|"internal_note", tone?: "formal"\|"friendly"\|"brief", case_number?` (editable, Copy button, tone chips send "Rewrite the draft … more briefly" as the next user message; never sent) |
 | `CaseCompare` | `left, right: {number, unavailable?, product?, version?, priority?, state?, symptoms?: string[], linked_issues?: string[], resolution?, cites?[]}, shared: string[], different: string[]` |
+| `DrillChart` | the standard `Chart` props (`chartType` bar\|line\|area\|pie\|donut, `title?`, `data`, `xKey`, `series`, `showValueLabels?`, `stacked?`, `height?`, `layout?`) + `drill?: {filters, groupBy?, seriesFilters?: {<series key>: filters}, categoryFilters?: {<category label>: filters}}` |
+| `TrendChart` | `title?, bucket: week\|month, points: {bucket, count, threshold?, baseline?, spike?, partial?}[], releases?: {bucket, label}[], drill?: {filters}` |
 
 Standard components the agent should use: `Card`, `Column`, `Row`, `Title`, `Text`, `Markdown`, `Badge`, `Table`, `Chart`, `Divider`, `Form`, `Select`, `Button`, `FollowUp`.
 
@@ -371,7 +378,22 @@ Standard components the agent should use: `Card`, `Column`, `Row`, `Title`, `Tex
 Answers with numbers use the standard `Chart` (`chartType` bar | line | area | pie | donut, `title`, `data`, `xKey`,
 `series`, `showValueLabels`, `stacked`, `layout`): bar to compare categories, stacked bar for a split per category,
 pie/donut (one series, 2–7 slices) for a share of a whole, line for a trend. Analytics answers always include a
-chart plus the Table. Topic / similar answers listing 3+ records may chart those records, titled as the shown sample
+chart plus the Table.
+
+**Interactive charts.** Numbers from `aggregate_cases` use `DrillChart` (same props + `drill`). A click on a bar, slice or
+point (or the "List cases" chips under the chart) computes the exact filters — `drill.filters` + the clicked category
+(`categoryFilters[label]` if given, else `{[groupBy]: label}`) + `seriesFilters[series]` — and calls the browser function
+**`drillCases`** `{filters, cursor?, limit?}` (registered with `useGenerativeUIFunction`; outside the chat the component
+calls the same route) → `POST /api/analytics/cases` → sources `POST /analytics/cases` with the user's token. The list
+(case links to `/records/servicenow/...`, "Load more") opens inline under the chart. The agent is not involved.
+Trend answers ("is X increasing?") use `TrendChart` with `case_trend` buckets; a point drills with `{[bucket]: label}`.
+
+**Export (client only).** Every answer surface has "Save as PDF" (print stylesheet + `window.print()` of that answer
+only); an answer that contains a table also has "Download CSV" (all its tables, formula-safe).
+
+**Team-lead dashboard** `/dashboard` (header link for team leads): four panels from `GET /analytics/dashboard` with the
+user's token, drillable like `DrillChart`; non-leads get a friendly "for team leads" page (the 403 decides). "Ask about
+this" opens `/?ask=<question>`, which the chat sends once as the user's message. Topic / similar answers listing 3+ records may chart those records, titled as the shown sample
 ("Among the 8 cases shown"), never as a total. Every charted number comes from a tool result.
 
 ### Chat list (web)
