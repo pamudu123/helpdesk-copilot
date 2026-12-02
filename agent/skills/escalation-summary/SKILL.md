@@ -24,9 +24,11 @@ description: Draft an escalation or handover note (for L3, engineering, a team l
    - For a **customer** audience: no internal work notes, no other customers, no Jira internals beyond
      "a fix is planned in version X"; for internal audiences keep work notes but no personal data
      beyond names already in the case.
-5. **Answer** with `show_answer`, `kind: "draft"`: `draft: {audience, text}`, plus `summary`,
-   `engineering` and `next_steps` for context, and `gaps` (e.g. "SharePoint unavailable: workaround not verified").
-   Say in one line that the draft is for the user to copy; nothing was sent.
+5. **Answer** with ONE `render_ui` surface: optional `CaseSummary`, `DraftNote` {audience, text} (plain
+   text with [n] citations), `Gaps` (e.g. "SharePoint unavailable: workaround not verified") and `FollowUp`
+   (e.g. "Draft the customer version", "Shorten for Slack"). Say in one line before the surface that the
+   draft is for the user to copy; nothing was sent.
+   Fallback when `render_ui` is absent: `show_answer` with kind `draft` and the same content (`gaps` always present).
 
 ## Rules
 - Never claim an action was taken or a message was sent.

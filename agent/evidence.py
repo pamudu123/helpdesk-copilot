@@ -311,6 +311,8 @@ def register_digest(evidence: list[dict[str, Any]], limit: int = 120) -> str:
     lines = []
     for e in evidence[-limit:]:
         link = f" · link {e['link_status']}" if e.get("link_status") else ""
+        if isinstance(e.get("link_id"), int):
+            link += f" (link_id {e['link_id']})"
         title = str(e.get("title", ""))[:90].replace("\n", " ")
         lines.append(f"[{e['n']}] {e['source']} {e['record_type']} {e['id']} — {title}{link}")
     if len(evidence) > limit:

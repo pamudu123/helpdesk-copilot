@@ -25,10 +25,12 @@ description: Find past or current cases with the same problem as a given case or
 5. **Counting.** "How many" → report the number of items the tool returned that you can see,
    plus "N further cases exist on accounts you cannot view" only when a redacted item or tool field
    says so. For exact totals across the whole dataset use `servicenow_aggregate_cases`.
-6. **Answer** with `show_answer`, `kind: "similar"` (or inside a `case` answer's `similar` section):
-   each item `summary`, `resolution`, `similarity` (if given), `redacted`, `cites`. Title states how
-   many you can see and which path (index or keyword search) was used. Group resolutions
-   ("5 closed with the runbook workaround, 1 by upgrade").
+6. **Answer** with ONE `render_ui` surface (or the `SimilarCases` card inside a case surface):
+   a short `Text` stating how many you can see, which path was used (index or keyword search) and the
+   grouped resolutions ("5 closed with the runbook workaround, 1 by upgrade") with [n]; `SimilarCases`
+   (items: summary, resolution, similarity if given, redacted, cites; redacted items have NO id) — or a
+   `Table` for a side-by-side comparison; then `Gaps` and `FollowUp` (e.g. "Draft L3 summary", "Show only open cases").
+   Fallback when `render_ui` is absent: `show_answer` with kind `similar` and the same content (`gaps` always present).
 
 ## Failure behaviour
 - History tools return `source_unavailable` → fall back to keyword search and say so in gaps.

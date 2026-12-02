@@ -237,3 +237,54 @@ Period: 2023-12-01 to 2026-11-30. "Now" for the demo is 2026-12-02.
   "injection_cases": ["CS0010777"]
 }
 ```
+
+## 11. A2UI generative UI (supersedes `show_answer` as the main answer path)
+
+Decision (user, 2 Dec 2026): every answer is rendered as **A2UI** through CopilotKit's Generative UI ("components and surfaces", experimental), using the **tool transport** (`render_ui`). Follow-up question suggestions appear under every answer.
+
+### Wiring
+
+- web: `CopilotKitProvider generativeUI={{ ui: caseUI }}` where `caseUI = createGenerativeUI({ id: "case-intel", extends: [standardUI], components: {...custom below}, overrides: {...} })` from `@copilotkit/react-core/v2/generative-ui` (installed 1.90.2 exports `standardUI`, `createGenerativeUI`, `useGenerativeUIFunction`, `useGenerativeUIState`, `GenerativeUISurface`). Runtime: `generativeUI` enabled for agent `case_intel`.
+- agent: `CopilotKitMiddleware` already forwards the run's tools and context entries. The agent must pass `render_ui` (and the catalogue guide in the run context) to the model **unchanged**, and use it for every answer. `show_answer` stays registered as a fallback only; the prompt prefers `render_ui` whenever it is present.
+
+### Custom catalogue components (exact names and props; all `cites` are evidence numbers n)
+
+| Component | Props |
+|---|---|
+| `CaseSummary` | `number, priority, state, customer?, product, version, sla?, problem, cites[]` |
+| `Timeline` | `items: {date, event, cites[]}[]` |
+| `IssueCard` | `key, title, status, fix_version?, release_date?, link: "verified"\|"inferred"\|"candidate"\|"none", link_id?, cites[]` |
+| `DocumentCard` | `id, title, applies_to?, note?, cites[]` |
+| `SimilarCases` | `items: {id?, summary, resolution?, redacted, similarity?, cites[]}[]` |
+| `Hypothesis` | `statement, support: string[], against: string[], cites[]` |
+| `NextSteps` | `items: {action, cites[]}[]` |
+| `Gaps` | `items: string[]` (always present in every answer; `[]` renders "No gaps") |
+| `DraftNote` | `audience, text` (editable, copy only; never sent) |
+
+Standard components the agent should use: `Card`, `Column`, `Row`, `Title`, `Text`, `Markdown`, `Badge`, `Table`, `Chart`, `Divider`, `Form`, `Select`, `Button`, `FollowUp`.
+
+- web overrides `Text` and `Markdown` so inline `[n]` renders as a citation link to the evidence item / record viewer (same behaviour as today).
+- `IssueCard` Confirm/Reject (when `link_id` is set and `link` is inferred/candidate) is a **browser-side function** (`reviewLink`), handled with `useGenerativeUIFunction` → POST `/api/links/{id}/review`. The agent is not involved.
+
+### Answer composition rules (agent)
+
+| Question | Surface |
+|---|---|
+| Case ID | `CaseSummary`, `Timeline`, `IssueCard`(s), `DocumentCard`(s), `SimilarCases`, `Hypothesis`, `NextSteps`, `Gaps`, `FollowUp` |
+| Follow-up about one record ("when does that fix ship?") | One focused card (e.g. `IssueCard`) + short `Text` + `Gaps` + `FollowUp` |
+| Topic / how-to | `Markdown` steps with `[n]`, `DocumentCard`(s), optional `IssueCard`s, `Gaps`, `FollowUp` |
+| Analytics | `Title` with the headline number, `Chart` + `Table` (filters, period, denominator in a `Text`), `Gaps`, `FollowUp` |
+| Similar / compare | `SimilarCases` or a `Table`, `Gaps`, `FollowUp` |
+| Draft / escalation | `DraftNote`, `Gaps`, `FollowUp` |
+| Scope needed (analytics) | `Form` with `Select` fields + submit `Button` whose event goes to the agent (event with parameters → user message). Replaces `ask_scope` |
+
+- **Follow-ups**: every answer ends with a `FollowUp` component holding 2–4 short, specific next questions grounded in what was found (e.g. "Draft L3 summary for CS0012345", "Show other open cases with this error", "Has PORT-4821's fix date changed?"). Never suggest something the user cannot access or a question the agent cannot answer with its tools.
+- One surface per answer, rendered once, as the last step of the turn. A short plain-text sentence before it is allowed.
+
+### Trust rules on A2UI output (deterministic, agent side)
+
+Before a `render_ui` call reaches the UI it is **held and checked** like `show_answer`:
+- every `cites` entry and every inline `[n]` in any string must be in the thread's evidence register; invalid ones are removed and a line is added to the `Gaps` component (a `Gaps` component is added if missing);
+- `SimilarCases` items with `redacted: true` lose any `id`;
+- `IssueCard.link_id` must be a link id present in the register; otherwise it is removed;
+- record URLs/links in components must be relative `/records/...`.

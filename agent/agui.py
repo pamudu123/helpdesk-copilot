@@ -23,7 +23,7 @@ from langgraph.types import Command
 from .evidence import progress_reducer, sources_status_reducer
 
 # Frontend tools are emitted once, from the checked message (CopilotKit intercept path).
-HELD_TOOLS = {"show_answer", "ask_scope"}
+HELD_TOOLS = {"show_answer", "ask_scope", "render_ui"}
 _TOOL_EVENTS = {EventType.TOOL_CALL_START, EventType.TOOL_CALL_ARGS, EventType.TOOL_CALL_END}
 _REDUCED = {"progress": progress_reducer, "sources_status": sources_status_reducer}
 

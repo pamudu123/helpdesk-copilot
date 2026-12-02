@@ -20,7 +20,7 @@ export function Card({
         ? "border-slate-200 bg-slate-50"
         : "border-slate-200 bg-white";
   return (
-    <section className={`rounded-lg border ${toneCls} shadow-sm`} data-testid={testId} aria-label={title}>
+    <section className={`ci-card rounded-lg border ${toneCls} shadow-sm`} data-testid={testId} aria-label={title}>
       <header className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5">
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{title}</h3>
         {right}

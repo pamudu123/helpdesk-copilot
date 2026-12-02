@@ -19,6 +19,7 @@ from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from langgraph.types import Command
 
+from .a2ui import check_render_ui
 from .config import HISTORY_SERVER
 from .context import current_stats, current_user
 from .evidence import (RESET, candidate_key, check_answer, check_text, initial_sources_status,
@@ -31,6 +32,7 @@ from .state import CaseIntelState
 log = logging.getLogger("agent.middleware")
 
 FRONTEND_TOOL_NAMES = set(FRONTEND_TOOLS)
+RENDER_UI = "render_ui"  # CopilotKit generative UI, tool transport (CONTRACTS §11)
 
 _LABELS = {
     "servicenow_get_case": "Case {number} read",
@@ -270,7 +272,7 @@ class CaseIntelMiddleware(AgentMiddleware):
         # previous turn: keep its progress and source status so the side panel does not reset.
         messages = state.get("messages") or []
         last = messages[-1] if messages else None
-        continuing = getattr(last, "type", None) == "tool" and getattr(last, "name", None) in ("show_answer", "ask_scope")
+        continuing = getattr(last, "type", None) == "tool" and getattr(last, "name", None) in ("show_answer", "ask_scope", RENDER_UI)
         if not continuing:
             update["progress"] = {RESET: []}
             update["sources_status"] = {RESET: initial_sources_status(history_enabled(state, self.secondary_path))}
@@ -307,6 +309,8 @@ class CaseIntelMiddleware(AgentMiddleware):
                 continue
             if n and server_of(n) == HISTORY_SERVER and not use_history:
                 continue
+            if n == RENDER_UI:
+                frontend_present.add(n)  # runtime-injected A2UI tool: passed to the model unchanged
             tools.append(t)
         note = self._context_note(state, use_history, frontend_present)
         request = _append_system(request.override(tools=tools), note)
@@ -324,11 +328,15 @@ class CaseIntelMiddleware(AgentMiddleware):
             parts.append("Source status this turn: " + ", ".join(f"{k}={v}" for k, v in status.items()))
         parts.append("History index (secondary path): " + ("AVAILABLE — history_* tools may be used." if use_history
                      else "OFF — do not mention or attempt history_* tools; rely on live source search and say similar-case recall is limited to keyword search."))
-        if "show_answer" in frontend:
-            parts.append("Structured answers: call the frontend tool `show_answer` (once, last).")
+        if RENDER_UI in frontend:
+            parts.append("Answer format: A2UI. End the turn with exactly ONE `render_ui` call (target \"chat\", a new "
+                         "surfaceId) composed per the answer composition rules, ending with `Gaps` then `FollowUp`. "
+                         "Do not call `show_answer` or `ask_scope`; ask for analytics scope with an A2UI `Form`.")
+        elif "show_answer" in frontend:
+            parts.append("Answer format: `render_ui` is not available in this client — call the frontend tool `show_answer` (once, last).")
         else:
-            parts.append("The `show_answer` tool is not available in this client: write the answer as Markdown using the same sections and [n] citations.")
-        if "ask_scope" not in frontend:
+            parts.append("Answer format: no UI tools in this client — write the answer as Markdown using the same sections and [n] citations, ending with a Gaps line and 2–4 suggested follow-up questions.")
+        if RENDER_UI not in frontend and "ask_scope" not in frontend:
             parts.append("The `ask_scope` form is not available: ask scope questions in plain text.")
         return "\n\n".join(parts)
 
@@ -353,6 +361,13 @@ class CaseIntelMiddleware(AgentMiddleware):
                     if removed and stats is not None:
                         stats.citations_removed += len(removed)
                     new_calls.append({**call, "args": {"answer": checked}})
+                    changed = True
+                    progress.append({"label": "Citations checked", "status": "done"})
+                elif call.get("name") == RENDER_UI:
+                    checked, removed = check_render_ui(call.get("args") or {}, evidence)
+                    if removed and stats is not None:
+                        stats.citations_removed += len(removed)
+                    new_calls.append({**call, "args": checked})
                     changed = True
                     progress.append({"label": "Citations checked", "status": "done"})
                 elif call.get("name") == "ask_scope":

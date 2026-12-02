@@ -134,7 +134,7 @@ describe("AnswerView (CS0012345 fixture, TSD 4.3)", () => {
 
   it("gaps section is always present", () => {
     renderAnswer();
-    expect(within(screen.getByTestId("card-gaps")).getByText(/None/)).toBeTruthy();
+    expect(within(screen.getByTestId("card-gaps")).getByText(/No gaps/)).toBeTruthy();
   });
 
   it("denied/down answer keeps empty sections visible and lists gaps", () => {

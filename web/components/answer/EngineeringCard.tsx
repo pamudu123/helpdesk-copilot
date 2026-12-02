@@ -8,13 +8,29 @@ import { Badge, Card, Empty } from "./Card";
 type Item = NonNullable<Answer["engineering"]>[number];
 type Review = "idle" | "saving" | "confirmed" | "rejected" | "error";
 
-function LinkBadge({ link }: { link: Item["link"] }) {
+export function LinkBadge({ link }: { link: Item["link"] | "none" }) {
+  if (link === "none") return <Badge tone="slate">no link</Badge>;
   if (link === "verified") return <Badge tone="green">verified link</Badge>;
   if (link === "inferred") return <Badge tone="amber">inferred link</Badge>;
   return <Badge tone="slate">candidate link</Badge>;
 }
 
-function ReviewButtons({ linkId }: { linkId: number }) {
+export type ReviewFn = (linkId: number, decision: "confirmed" | "rejected") => Promise<void>;
+
+/** Default review: POST to the Next.js route, which adds the user's bearer. */
+export const postReview: ReviewFn = async (linkId, decision) => {
+  const res = await fetch(`/api/links/${linkId}/review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decision }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.error?.message ?? `Review failed (${res.status})`);
+  }
+};
+
+export function ReviewButtons({ linkId, onReview = postReview }: { linkId: number; onReview?: ReviewFn }) {
   const [state, setState] = useState<Review>("idle");
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -22,15 +38,7 @@ function ReviewButtons({ linkId }: { linkId: number }) {
     setState("saving");
     setMsg(null);
     try {
-      const res = await fetch(`/api/links/${linkId}/review`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body?.error?.message ?? `Review failed (${res.status})`);
-      }
+      await onReview(linkId, decision);
       setState(decision);
     } catch (e) {
       setState("error");

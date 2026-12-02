@@ -6,6 +6,7 @@ import { EvidenceProvider } from "@/components/citations";
 import { Header } from "@/components/Header";
 import { ScopeForm } from "@/components/ScopeForm";
 import { SidePanel } from "@/components/SidePanel";
+import { A2UIPreview } from "./A2UIPreview";
 import { fixtureCaseAnswer, fixtureDeniedAnswer, fixtureScope, fixtureState } from "@/lib/fixtures";
 import type { AgentState } from "@/lib/types";
 
@@ -32,6 +33,11 @@ export function Preview() {
             <p className="rounded border border-dashed border-slate-300 bg-white p-2 text-xs text-slate-500">
               Dev preview — fixtures only (TSD §4.3–4.5). No agent is called.
             </p>
+            <section aria-label="A2UI surfaces" data-testid="a2ui-preview" className="flex flex-col gap-2">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">A2UI surfaces (render_ui)</h2>
+              <A2UIPreview />
+            </section>
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Fallback cards (show_answer / ask_scope)</h2>
             <div className="flex flex-col gap-2">
               <div className="self-end rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white">CS0012345</div>
               <AnswerView answer={fixtureCaseAnswer} />

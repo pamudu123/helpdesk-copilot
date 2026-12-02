@@ -1,7 +1,7 @@
 "use client";
 
 import type { Answer } from "@/lib/types";
-import { Cites } from "../citations";
+import { CitedText, Cites } from "../citations";
 import { Badge, Card, Empty } from "./Card";
 import { ChartCard } from "./ChartCard";
 import { DraftCard } from "./DraftCard";
@@ -37,7 +37,7 @@ export function CaseSummaryCard({ s }: { s: NonNullable<Answer["summary"]> }) {
         {[s.customer, `${s.product} ${s.version}`].filter(Boolean).join(" · ")}
       </p>
       <p className="mt-1">
-        {s.problem}
+        <CitedText text={s.problem} />
         <Cites cites={s.cites} />
       </p>
     </Card>
@@ -55,7 +55,7 @@ export function TimelineCard({ items }: { items: NonNullable<Answer["timeline"]>
             <li key={i} className="relative">
               <span className="absolute -left-[17px] top-1.5 h-2 w-2 rounded-full bg-slate-400" />
               <span className="mr-2 inline-block min-w-20 font-mono text-xs text-slate-500">{t.date}</span>
-              {t.event}
+              <CitedText text={t.event} />
               <Cites cites={t.cites} />
             </li>
           ))}
@@ -81,7 +81,7 @@ export function KnowledgeCard({ items }: { items: NonNullable<Answer["knowledge"
                 </span>
               )}
               <Cites cites={k.cites} />
-              {k.note && <p className="text-xs text-slate-600">{k.note}</p>}
+              {k.note && <p className="text-xs text-slate-600"><CitedText text={k.note} /></p>}
             </li>
           ))}
         </ul>
@@ -110,10 +110,10 @@ export function SimilarCases({ items }: { items: NonNullable<Answer["similar"]> 
                 )}
                 <Cites cites={c.cites} />
               </div>
-              <p className="text-sm">{c.summary}</p>
+              <p className="text-sm"><CitedText text={c.summary} /></p>
               {c.resolution && (
                 <p className="text-xs text-slate-600">
-                  <span className="font-medium">Resolution:</span> {c.resolution}
+                  <span className="font-medium">Resolution:</span> <CitedText text={c.resolution} />
                 </p>
               )}
             </li>
@@ -134,7 +134,7 @@ export function Hypotheses({ items }: { items: NonNullable<Answer["hypotheses"]>
           {items.map((h, i) => (
             <li key={i}>
               <div>
-                <Badge tone="violet">hypothesis</Badge> <span>{h.statement}</span>
+                <Badge tone="violet">hypothesis</Badge> <span><CitedText text={h.statement} /></span>
                 <Cites cites={h.cites} />
               </div>
               <div className="mt-1 grid gap-2 sm:grid-cols-2">
@@ -142,7 +142,7 @@ export function Hypotheses({ items }: { items: NonNullable<Answer["hypotheses"]>
                   <p className="text-[11px] font-semibold uppercase text-emerald-700">Supporting</p>
                   {h.support.length ? (
                     <ul className="list-disc pl-4 text-xs text-slate-700">
-                      {h.support.map((x, j) => <li key={j}>{x}</li>)}
+                      {h.support.map((x, j) => <li key={j}><CitedText text={x} /></li>)}
                     </ul>
                   ) : (
                     <p className="text-xs italic text-slate-500">none stated</p>
@@ -152,7 +152,7 @@ export function Hypotheses({ items }: { items: NonNullable<Answer["hypotheses"]>
                   <p className="text-[11px] font-semibold uppercase text-red-700">Against / not yet confirmed</p>
                   {h.against.length ? (
                     <ul className="list-disc pl-4 text-xs text-slate-700">
-                      {h.against.map((x, j) => <li key={j}>{x}</li>)}
+                      {h.against.map((x, j) => <li key={j}><CitedText text={x} /></li>)}
                     </ul>
                   ) : (
                     <p className="text-xs italic text-slate-500">none found</p>
@@ -176,7 +176,7 @@ export function NextSteps({ items }: { items: NonNullable<Answer["next_steps"]> 
         <ol className="list-decimal space-y-1 pl-5">
           {items.map((s, i) => (
             <li key={i}>
-              {s.action}
+              <CitedText text={s.action} />
               <Cites cites={s.cites} />
             </li>
           ))}
@@ -223,10 +223,10 @@ export function GapsCard({ gaps }: { gaps: string[] }) {
   return (
     <Card title="Gaps" testId="card-gaps" tone={none ? "muted" : "warn"}>
       {none ? (
-        <p className="text-sm text-slate-600">None — all sources consulted answered.</p>
+        <p className="text-sm text-slate-600">No gaps — all sources consulted answered.</p>
       ) : (
         <ul className="list-disc space-y-0.5 pl-5">
-          {gaps.map((g, i) => <li key={i}>{g}</li>)}
+          {gaps.map((g, i) => <li key={i}><CitedText text={g} /></li>)}
         </ul>
       )}
     </Card>

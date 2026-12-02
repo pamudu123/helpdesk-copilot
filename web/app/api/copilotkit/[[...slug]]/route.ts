@@ -24,6 +24,9 @@ const runtime = new CopilotRuntime({
       }),
     };
   },
+  // A2UI generative UI (CONTRACTS §11): adds the `render_ui` tool and the catalogue guide to
+  // runs of case_intel and validates its operations before they reach the browser.
+  generativeUI: { agents: [AGENT_NAME] },
   // Never forward browser-supplied credentials or our internal header to the agent.
   forwardHeaders: { deny: ["authorization", "cookie", "x-ci-internal-token"] },
   // Scope in-memory threads to the signed-in user.

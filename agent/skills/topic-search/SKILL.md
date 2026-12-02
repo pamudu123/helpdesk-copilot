@@ -22,13 +22,14 @@ Use for questions that name a topic, symptom, feature or error rather than one r
 5. **Read the best 1–3 documents** (`sharepoint_get_document`) to extract the actual steps and the
    version scope. Read a resolved case (`servicenow_get_case`) only if its resolution notes are needed.
 6. **Deduplicate**: the same fix described in a document, a Jira issue and cases is one finding with several cites.
-7. **Answer** with `show_answer`, `kind: "topic"`:
-   - `title`: one-line answer;
-   - `knowledge`: documents with `applies_to` (version scope) and `note` (the steps or section);
-   - `engineering`: related Jira issues (status, fix version, link `inferred` unless a case references it);
-   - `similar`: resolved cases with their resolution (other customers redacted);
-   - `next_steps`: concrete steps, each cited;
-   - `gaps`: sources that failed, truncated results, "guidance found only for 8.x", etc.
+7. **Answer** with ONE `render_ui` surface (root `Column`), children in order:
+   - `Markdown` (prop `text`): one-line answer, then the steps / findings with inline [n], grouped by source;
+   - one `DocumentCard` per useful document (doc_id, title, applies_to = version scope, note = section/steps, cites);
+   - optional `IssueCard`s for related Jira issues (status, fix_version, link "inferred" unless a case references the key);
+   - optional `SimilarCases` for resolved cases and their resolution (other customers redacted, no id);
+   - `Gaps` (failed sources, truncated results, "guidance found only for 8.x"…);
+   - `FollowUp` with 2–4 grounded next questions.
+   Fallback when `render_ui` is absent: `show_answer` with kind `topic` and the same content (`gaps` always present).
 
 ## Rules
 - "How many…" inside a topic question → do not count search hits; use `servicenow_aggregate_cases`

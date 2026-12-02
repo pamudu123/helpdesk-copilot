@@ -8,13 +8,19 @@ description: Answer SLA and volume analytics ("what breached SLA last quarter?",
 ## Procedure
 
 1. **Scope.** Needed: period, product(s), assignment group(s) (and priority if asked).
-   - If the question does not fix the period or the grouping and the choice changes the answer,
-     call the frontend tool `ask_scope` BEFORE any query, e.g.
-     `{"question": "Which scope?", "fields": [
-        {"name": "period", "label": "Period", "options": ["Q3 2026", "Q2 2026", "Last 90 days", "2026 YTD"], "default": "Q3 2026"},
-        {"name": "product", "label": "Product", "options": ["All products", "Portal", "Billing", "Reporting"], "default": "All products"},
-        {"name": "group", "label": "Assignment group", "options": ["All my groups", "Portal Support", "Billing Support", "Engineering"], "default": "All my groups"}]}`
-     The tool result is the user's choice. Do not query until it arrives.
+   - If the question does not fix the period or the grouping and the choice changes the answer, ask
+     BEFORE any query with an A2UI form (one `render_ui` surface), e.g.:
+     `{"version":"1.0","createSurface":{"surfaceId":"scope-sla-1","dataModel":{"form":{"group":"All my groups","product":"All products","quarter":"Q3 2026"}},
+       "components":[{"id":"root","component":"Form","children":["q","group","product","quarter","go"],
+       "onSubmit":{"event":{"name":"scope","userMessage":"What breached SLA in the selected scope?",
+       "context":{"group":{"@path":"/form/group"},"product":{"@path":"/form/product"},"quarter":{"@path":"/form/quarter"}}}}}]}}`
+     then `updateComponents` with `{"id":"q","component":"Text","text":"For which scope?","strong":true}`,
+     `Select`s `{"id":"group","component":"Select","label":"Assignment group","options":[...],"value":{"@path":"/form/group"}}`
+     (product: All products / Portal / Billing / Reporting; quarter: Q3 2026 / Q2 2026 / Q1 2026 / Q4 2025),
+     and `{"id":"go","component":"Button","label":"Continue","variant":"primary","submit":true}`.
+     A form surface needs no Gaps/FollowUp content beyond what the check adds. The user's choice comes back as
+     the next user message (event "scope" with the context values). Do not query until it arrives.
+     (Fallback without `render_ui`: the `ask_scope` frontend tool with the same fields.)
    - Otherwise state the assumption ("Q3 2026 = 2026-07-01 to 2026-09-30") and proceed.
    - Quarters: Q1 Jan–Mar, Q2 Apr–Jun, Q3 Jul–Sep, Q4 Oct–Dec. "Last quarter" on 2026-12-02 = Q3 2026.
 2. **Count exactly** — never from search results. Either call the tools directly or delegate to the
@@ -26,13 +32,16 @@ description: Answer SLA and volume analytics ("what breached SLA last quarter?",
    Use `opened_after` inclusive start date and `opened_before` exclusive end date.
 3. **Compute** rates = breached / total per row and overall, one decimal place.
 4. **Verify**: the sum of rows equals `total`; the filters echoed by the tool match the scope.
-5. **Answer** with `show_answer`, `kind: "analytics"`:
-   - `title`: headline with denominator, e.g. "Q3 2026: 412 of 6,180 cases breached SLA (6.7%)";
-   - `table`: columns `["Product", "Cases", "Breached", "Rate"]`, rows, `note` with filters and
-     "counts from ServiceNow aggregation over records you can access";
-   - `chart`: bar by product, or line by month for trends (`labels` = categories/months, one series per measure);
-   - `gaps`: e.g. counts limited to the user's visible customers, a source down.
+5. **Answer** with ONE `render_ui` surface (root `Column`), children in order:
+   - `Title`: the headline with denominator, e.g. "Q3 2026: 412 of 6,180 cases breached SLA (6.7%)";
+   - `Chart`: `{"chartType":"bar","xKey":"product","series":[{"key":"cases","label":"Cases"},{"key":"breached","label":"Breached"}],"data":[{"product":"Portal","cases":…,"breached":…}]}`
+     (line with xKey "month" for trends);
+   - `Table`: columns ["Product", "Cases", "Breached", "Rate"] and the rows;
+   - `Text`: filters, period, denominator and "counts from ServiceNow aggregation over records you can access";
+   - `Gaps` (counts limited to visible customers, a source down…) and `FollowUp`
+     (e.g. "Which Portal cases breached in August?", "Breaches by assignment group").
    No [n] citations are needed for aggregate numbers (they are not records); cite records only if you mention specific cases.
+   Fallback when `render_ui` is absent: `show_answer` with kind `analytics` and the same content (`gaps` always present).
 6. Offer the next investigation (e.g. "Portal breaches cluster in August — look at what changed?"); do not start it unasked.
 
 ## Failure behaviour

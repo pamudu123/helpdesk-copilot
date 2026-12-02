@@ -10,10 +10,15 @@ import {
   useHumanInTheLoop,
 } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
-import { Component, createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import type { AbstractAgent } from "@ag-ui/client";
+import { useGenerativeUIFunction, type GenerativeUIChatSurfaceProps } from "@copilotkit/react-core/v2/generative-ui";
+import { Component, createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { caseUI } from "@/lib/generative-ui";
+import { traceAgent, type TraceEntry } from "@/lib/run-trace";
 import { askScopeParams, showAnswerParams } from "@/lib/schemas";
 import { AGENT_NAME, type AgentState, type Answer, type AskScopeArgs } from "@/lib/types";
 import { AnswerView } from "./answer/AnswerView";
+import { postReview } from "./answer/EngineeringCard";
 import { EvidenceProvider } from "./citations";
 import { ScopeForm } from "./ScopeForm";
 import { SidePanel } from "./SidePanel";
@@ -54,22 +59,6 @@ class AnswerBoundary extends Component<{ children: ReactNode }, { failed: boolea
   }
 }
 
-function QuickActions({ answer }: { answer: Answer }) {
-  const send = useContext(SendContext);
-  if (!send || answer.kind !== "case" || !answer.summary) return null;
-  const n = answer.summary.number;
-  return (
-    <div className="flex flex-wrap gap-2">
-      <button type="button" className="chip" onClick={() => send(`Similar cases to ${n}`)}>
-        Similar cases
-      </button>
-      <button type="button" className="chip" onClick={() => send(`Draft the escalation summary for L3 for ${n}`)}>
-        Draft L3 summary
-      </button>
-    </div>
-  );
-}
-
 function FrontendTools() {
   useFrontendTool(
     {
@@ -95,7 +84,6 @@ function FrontendTools() {
           <AnswerBoundary>
             <div className="flex w-full flex-col gap-2 py-1">
               <AnswerView answer={{ ...answer, gaps: Array.isArray(answer.gaps) ? answer.gaps : [] }} />
-              <QuickActions answer={answer} />
             </div>
           </AnswerBoundary>
         );
@@ -103,6 +91,9 @@ function FrontendTools() {
     },
     [],
   );
+
+  // Browser-side function behind IssueCard Confirm/Reject (A2UI). The agent is not involved.
+  useGenerativeUIFunction(caseUI, "reviewLink", ({ link_id, decision }) => postReview(link_id, decision));
 
   useHumanInTheLoop(
     {
@@ -134,6 +125,45 @@ function FrontendTools() {
   return null;
 }
 
+/** Wrapper of each A2UI surface in the chat: no extra box, a status line while streaming. */
+function ChatSurface({ isStreaming, error, children }: GenerativeUIChatSurfaceProps) {
+  return (
+    <div className="ci-surface w-full py-1" data-testid="a2ui-surface">
+      {children}
+      {isStreaming && <p className="mt-1 animate-pulse text-xs text-slate-500">Rendering answer…</p>}
+      {error && <p className="mt-1 text-xs text-amber-700">Part of this answer could not be displayed.</p>}
+    </div>
+  );
+}
+
+/** Compact live list of the agent's steps, shown in the conversation while it runs. */
+export function ProgressFeed({ steps }: { steps: AgentState["progress"] }) {
+  const list = (steps ?? []).slice(-6);
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-28 z-10 flex justify-center px-4" aria-live="polite">
+      <div className="pointer-events-auto w-full max-w-2xl rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-xs shadow-sm backdrop-blur" data-testid="progress-feed">
+        <p className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Working</p>
+        {list.length === 0 ? (
+          <p className="flex items-center gap-2 text-slate-600">
+            <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-blue-500" /> Starting…
+          </p>
+        ) : (
+          <ul className="space-y-0.5">
+            {list.map((p, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span className={`w-3 text-center ${p.status === "done" ? "text-emerald-600" : p.status === "error" ? "text-red-600" : "text-blue-600"}`}>
+                  {p.status === "done" ? "✓" : p.status === "error" ? "✕" : <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-blue-500" />}
+                </span>
+                <span className={p.status === "running" ? "text-slate-900" : "text-slate-500"}>{p.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Empty-chat screen: heading, the chat input and example question chips. */
 function Welcome({ input }: { input?: ReactNode }) {
   const send = useContext(SendContext);
@@ -158,12 +188,29 @@ function Welcome({ input }: { input?: ReactNode }) {
 }
 
 function Main({ runError, clearError }: { runError: RunError; clearError: () => void }) {
+  // One explicit, stable thread per page. Without it CopilotChat picks its own thread id, and when
+  // that id changes it clears the shared agent's messages and state — the "vanishing turns" bug.
+  // With an explicit id it reconnects to the thread instead of wiping it.
+  const [threadId] = useState(() => crypto.randomUUID());
   const { agent } = useAgent({
     agentId: AGENT_NAME,
-    updates: [UseAgentUpdate.OnStateChanged, UseAgentUpdate.OnRunStatusChanged],
+    updates: [UseAgentUpdate.OnStateChanged, UseAgentUpdate.OnRunStatusChanged, UseAgentUpdate.OnMessagesChanged],
   });
+  // CopilotChat hides its own welcome screen when the thread id is explicit, so show ours.
+  const threadEmpty = (agent.messages?.length ?? 0) === 0 && !agent.isRunning;
   const { copilotkit } = useCopilotKit();
   const state = (agent.state ?? {}) as AgentState;
+
+  // Dev diagnostics: every run start/end and any shrinking of the history, as window.__ciRunTrace.
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || typeof window === "undefined") return;
+    const w = window as unknown as { __ciRunTrace?: TraceEntry[] };
+    w.__ciRunTrace ??= [];
+    const sub = traceAgent(agent, w.__ciRunTrace, (e) => {
+      if (e.kind === "history-shrank") console.warn("[case-intel] chat history shrank", e);
+    });
+    return () => sub.unsubscribe();
+  }, [agent]);
 
   const onToggleHistory = useCallback(
     (on: boolean) => agent.setState({ ...(agent.state ?? {}), use_history: on }),
@@ -174,6 +221,7 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
     (text: string) => {
       if (agent.isRunning) return;
       clearError();
+      // CopilotChat (threadId prop) has already set agent.threadId to this page's thread.
       agent.addMessage({ id: crypto.randomUUID(), role: "user", content: text });
       void copilotkit.runAgent({ agent }).catch(() => undefined);
     },
@@ -194,13 +242,23 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
                 </button>
               </div>
             )}
+            {threadEmpty && (
+              <div className="pointer-events-none absolute inset-x-0 top-0 bottom-32 z-10">
+                <div className="pointer-events-auto h-full">
+                  <Welcome />
+                </div>
+              </div>
+            )}
             <div className="ci-chat min-h-0 flex-1">
               <CopilotChat
                 agentId={AGENT_NAME}
+                threadId={threadId}
                 labels={{ chatInputPlaceholder: "Type a case ID or ask a question…" }}
                 welcomeScreen={Welcome}
+                generativeUISurface={ChatSurface}
               />
             </div>
+            {agent.isRunning && <ProgressFeed steps={state.progress} />}
           </section>
           <div className="min-h-0 bg-white">
             <SidePanel state={state} onToggleHistory={onToggleHistory} />
@@ -211,14 +269,31 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
   );
 }
 
-export function Workspace() {
+/** A2UI theme matching the app (slate text, blue accent, system font). */
+const A2UI_THEME = {
+  "--a2ui-font-family": "inherit",
+  "--a2ui-color-accent": "#2563eb",
+  "--a2ui-color-on-accent": "#ffffff",
+  "--a2ui-color-text-primary": "#0f172a",
+  "--a2ui-color-text-secondary": "#475569",
+  "--a2ui-color-text-tertiary": "#94a3b8",
+  "--a2ui-color-border-default": "#e2e8f0",
+  "--a2ui-color-border-subtle": "#f1f5f9",
+  "--a2ui-color-surface": "#ffffff",
+  "--a2ui-color-surface-secondary": "#f8fafc",
+  "--a2ui-color-focus": "#3b82f6",
+} as const;
+
+export function Workspace({ localAgents }: { localAgents?: Record<string, AbstractAgent> } = {}) {
   const [runError, setRunError] = useState<RunError>(null);
   const clearError = useCallback(() => setRunError(null), []);
   return (
     <CopilotKitProvider
-      runtimeUrl="/api/copilotkit"
+      // Tests pass in-browser agents instead of the runtime route.
+      {...(localAgents ? { agents__unsafe_dev_only: localAgents } : { runtimeUrl: "/api/copilotkit" })}
       agentId={AGENT_NAME}
       useSingleEndpoint={false}
+      generativeUI={{ ui: caseUI, agentIds: [AGENT_NAME], theme: A2UI_THEME }}
       enableInspector={false}
       showIntelligenceIndicator={false}
       onError={({ error, code, context }) => {

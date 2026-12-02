@@ -1,0 +1,52 @@
+"use client";
+
+import { CopilotKitProvider } from "@copilotkit/react-core/v2";
+import { GenerativeUISurface, useGenerativeUIRuntime } from "@copilotkit/react-core/v2/generative-ui";
+import { useLayoutEffect } from "react";
+import { analyticsSurfaceOps, caseSurfaceOps } from "@/lib/a2ui-fixtures";
+import { caseUI } from "@/lib/generative-ui";
+
+const THREAD = "dev-preview";
+
+/** Feeds fixture A2UI operations straight into the surface manager (no agent, no runtime call). */
+function Surfaces() {
+  const runtime = useGenerativeUIRuntime();
+  useLayoutEffect(() => {
+    if (!runtime) return;
+    runtime.manager.setActiveThread(THREAD);
+    const feed = (target: string, ops: Record<string, unknown>[]) => {
+      const create = ops[0].createSurface as { surfaceId: string };
+      runtime.manager.ingest(THREAD, undefined, {
+        surfaceId: create.surfaceId,
+        target,
+        catalogId: caseUI.id,
+        operations: ops as never,
+        status: "ready",
+        rejected: [],
+      });
+    };
+    feed("preview-case", caseSurfaceOps);
+    feed("preview-analytics", analyticsSurfaceOps);
+  }, [runtime]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <div className="self-end rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white">CS0012345 (A2UI)</div>
+        <GenerativeUISurface id="preview-case" ui={caseUI} autoScroll={false} fallback={<p className="text-xs text-slate-400">Loading surface…</p>} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className="self-end rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white">What breached SLA last quarter? (A2UI)</div>
+        <GenerativeUISurface id="preview-analytics" ui={caseUI} autoScroll={false} fallback={<p className="text-xs text-slate-400">Loading surface…</p>} />
+      </div>
+    </div>
+  );
+}
+
+export function A2UIPreview() {
+  return (
+    <CopilotKitProvider generativeUI={{ ui: caseUI }} enableInspector={false} showIntelligenceIndicator={false}>
+      <Surfaces />
+    </CopilotKitProvider>
+  );
+}
