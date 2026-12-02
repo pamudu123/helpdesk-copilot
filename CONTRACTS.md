@@ -129,6 +129,7 @@ Mounted paths: `/servicenow/mcp`, `/jira/mcp`, `/sharepoint/mcp`, `/history/mcp`
 | servicenow | `search_cases` | `query, customer_id?, product?, version?, state?, priority?, opened_after?, opened_before?, limit=10, cursor?` | list; **keyword (full-text) only** |
 | servicenow | `aggregate_cases` | `group_by: [product|priority|state|assignment_group|customer_id|category|month], filters: {product?, state?, priority?, sla_breached?, opened_after?, opened_before?, assignment_group?}` | `{"rows":[{"group":{...},"count":n}], "total": n, "filters": {...}}` exact counts over records the user can see |
 | servicenow | `check_access` | `numbers: [str]` | `{"accessible":[...], "denied":[...]}` |
+| servicenow | `sla_risk` | `scope: "queue"\|"visible"="queue", min_level: "low"\|"medium"\|"high"="low", limit=20` | list of case evidence items, highest risk first, each with `fields.risk` (§8b); plus `by_level`, `scope` |
 | jira | `get_issue` | `key` | evidence item incl. comments (latest 20) and links |
 | jira | `search_issues` | `text?, project?, status?, component?, fix_version?, issue_type?, limit=10, cursor?` | list; keyword only |
 | jira | `get_issue_links` | `key` | list of linked issue evidence items with `fields.link_type` |
@@ -149,6 +150,30 @@ REST endpoints on the same server (same bearer token):
 | GET | `/records/{source}/{id}` | Full record for the record viewer; 404 if not found or denied |
 | POST | `/links/{link_id}/review` | Body `{"decision":"confirmed|rejected"}` → `intel.review_link` |
 | GET/POST | `/admin/state` | Demo controls. Header `X-Admin-Token`. Body `{"down": {"sharepoint": true}}`. A down server makes every tool return `source_unavailable` |
+| GET | `/queue?scope=queue\|visible` | My queue (§8b): open cases with `risk`, `by_priority`, `by_level`, `user.groups`, `now` |
+| GET | `/watches` | The user's watched Jira issues compared with the live record: `{items:[{issue_key, title, available, seen, live, changes, changed}], total, changed}` |
+| POST | `/watches` | Body `{"issue_key":"PORT-4821"}`: watch, or mark as seen (snapshot of live status / fix versions / release date). 404 if not found or denied |
+| DELETE | `/watches/{key}` | Stop watching |
+| GET / POST | `/admin/jira` / `/admin/jira/{key}` | Demo control (`X-Admin-Token`): body `{"fix_versions":[..]}` or `{"status":".."}` changes the issue; `{"reset":true}` restores it. GET lists changed keys |
+
+### 8b. My queue, SLA risk, watched issues
+
+- **Queue** = open cases (New, In Progress, On Hold) with `assigned_to` = the user's `app_user.display_name` or
+  `assignment_group` in the user's `app.user_group`s, read as the user (RLS). `scope=visible` = every open case the user can see.
+- **Risk score** (deterministic, `sources/src/sources/sla.py`, 0–100, capped): priority (P1 15, P2 10, P3 5) +
+  SLA (breached / past due 60; time left ≤ 4h or ≤ 10% of target 45; ≤ 25% 30; ≤ 50% 15; targets P1 24h, P2 72h,
+  P3 120h, P4 240h) + no activity (case update or journal) for 8/24/48/72h (P1–P4) 15 + reopened (resolved_at set,
+  or a journal entry says "reopened") 10 + waiting on an unresolved linked Jira issue (key in a visible journal entry
+  or a verified/confirmed stored link, status not Done/Won't Fix/Closed/Resolved, **visible to the user**) 10.
+  Level: high ≥ 60, medium ≥ 30, else low. Reasons are badges: `{kind, label, tone, issue_key?}` e.g. "2h left",
+  "SLA breached 5h ago", "No update for 26h", "Reopened", "Waiting on PORT-4821". `SLA_NOW` (ISO) pins the clock.
+- **Watches**: `app.watch(user_id, issue_key, seen_status, seen_fix_versions, seen_release_date, created_at, seen_at)`,
+  migration `20261203000020_watches.sql`, RLS own rows (insert only for issues the user can see). Release date =
+  earliest release date of the fix versions. Compared with live Jira on read; no background jobs.
+- **Web**: `/queue` (header link "My queue") — donut by priority, SLA time-left bars, cases table with reason badges
+  and **Investigate** (`/?ask=CS…` sends the case ID to the chat once), Watched issues ("Changed since you watched",
+  Mark as seen, Unwatch). **Watch** buttons on `IssueCard` and the Jira record page. Demo controls: "Move PORT-4821 to 8.3.0" / Reset.
+- **Agent**: `servicenow_sla_risk` is on the quick path (`QUICK_TOOLS`), progress label "SLA risk checked".
 
 ## 9. Agent (port 8000)
 
@@ -217,7 +242,7 @@ Decision (user, 2 Dec 2026): simple turns must not pay for the full investigatio
   `MODEL_FAST` (hidden from the chat). Classifier errors or unclear replies → deep.
 - **quick**: `MODEL_FAST`, a short prompt with a compact component guide (the 35 KB generative-UI guide,
   skills, subagents and filesystem tools are not sent), and only direct reads: `*_get_*`, `*_check_access`,
-  `jira_get_issue_links`, `servicenow_aggregate_cases`, plus the answer tools and `escalate_to_investigation`.
+  `jira_get_issue_links`, `servicenow_aggregate_cases`, `servicenow_sla_risk`, plus the answer tools and `escalate_to_investigation`.
   No keyword search and no history index.
 - **deep**: unchanged (§9).
 - The quick model hands over with `escalate_to_investigation`; a quick turn that reaches

@@ -12,8 +12,9 @@ import {
 import "@copilotkit/react-core/v2/styles.css";
 import type { AbstractAgent } from "@ag-ui/client";
 import { useGenerativeUIFunction, type GenerativeUIChatSurfaceProps } from "@copilotkit/react-core/v2/generative-ui";
-import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { caseUI } from "@/lib/generative-ui";
+import { safeAsk } from "@/lib/queue";
 import { traceAgent, type TraceEntry } from "@/lib/run-trace";
 import { lastUserId, trackTurnTimings, type TurnTimings } from "@/lib/turn-timing";
 import { askScopeParams, showAnswerParams } from "@/lib/schemas";
@@ -240,6 +241,37 @@ function Main({ runError, clearError }: { runError: RunError; clearError: () => 
     },
     [agent, copilotkit, clearError],
   );
+
+  // "Investigate" on My queue opens /?ask=CS0012345: send it once, then drop it from the URL.
+  // The ref (kept across StrictMode's double effect run) makes sure it is sent exactly once. Wait
+  // until CopilotChat has bound the agent to this page's thread and finished connecting; a message
+  // sent earlier runs on another thread and is wiped when the chat connects.
+  // useAgent can hand back a different agent object once the thread is bound, so read the latest
+  // agent / send through refs.
+  const askSent = useRef(false);
+  const latest = useRef({ agent, send });
+  useEffect(() => {
+    latest.current = { agent, send };
+  }, [agent, send]);
+  useEffect(() => {
+    if (askSent.current || typeof window === "undefined") return;
+    const ask = safeAsk(new URLSearchParams(window.location.search).get("ask"));
+    if (!ask) return;
+    askSent.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    let tries = 0;
+    let readyTicks = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      const a = latest.current.agent;
+      // bound to this thread and idle for two ticks in a row (the chat's connect run has finished)
+      readyTicks = a.threadId === threadId && !a.isRunning ? readyTicks + 1 : 0;
+      if (readyTicks >= 2 || tries > 40) {
+        clearInterval(timer);
+        latest.current.send(ask);
+      }
+    }, 250);
+  }, [threadId]);
 
   return (
     <SendContext.Provider value={send}>

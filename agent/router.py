@@ -53,6 +53,7 @@ DEEP_LABEL = "Full investigation"
 # records by topic needs several phrasings, which is the deep path's job.
 QUICK_TOOLS = frozenset({
     "servicenow_get_case", "servicenow_get_case_notes", "servicenow_check_access", "servicenow_aggregate_cases",
+    "servicenow_sla_risk",
     "jira_get_issue", "jira_get_issue_links", "jira_check_access",
     "sharepoint_get_document", "sharepoint_check_access",
 })

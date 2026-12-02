@@ -40,6 +40,7 @@ _LABELS = {
     "servicenow_search_cases": "ServiceNow searched",
     "servicenow_aggregate_cases": "ServiceNow counts computed",
     "servicenow_check_access": "ServiceNow access confirmed",
+    "servicenow_sla_risk": "SLA risk checked",
     "jira_get_issue": "Jira {key} read",
     "jira_search_issues": "Jira searched",
     "jira_get_issue_links": "Jira {key} links read",

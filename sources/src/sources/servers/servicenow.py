@@ -8,6 +8,7 @@ from mcp.types import ToolAnnotations
 from psycopg import Connection
 from pydantic import BaseModel, Field
 
+from .. import sla
 from ..db import one, rows
 from ..evidence import (bad_request, clamp, decode_cursor, envelope, evidence, excerpt, jsonable,
                         norm, norm_id, not_found, page, parse_ts)
@@ -358,3 +359,42 @@ async def check_access(
         return {"accessible": [n for n in wanted if n in seen], "denied": [n for n in wanted if n not in seen]}
 
     return await run_tool(SERVER, "check_access", body)
+
+
+@mcp.tool(annotations=RO)
+@guard
+async def sla_risk(
+    scope: Annotated[Literal["queue", "visible"], Field(description="'queue' = open cases assigned to you or your assignment groups (\"my cases\"); 'visible' = every open case you can see.")] = "queue",
+    min_level: Annotated[Literal["low", "medium", "high"], Field(description="Only return cases at or above this risk level.")] = "low",
+    limit: Annotated[int, Field(ge=1, le=50, description="Max cases to return (1-50), highest risk first.")] = 20,
+) -> dict[str, Any]:
+    """Deterministic SLA risk for open cases, highest risk first — answers "which of my cases are
+    at risk?". Each item is a case evidence item whose `fields.risk` has `score` (0-100), `level`
+    (high >= 60, medium >= 30, else low), `hours_left` until the SLA due time (negative = breached),
+    `hours_since_update`, and `reasons`: badges such as "2h left", "SLA breached 5h ago",
+    "No update for 26h", "Reopened", "Waiting on PORT-4821" (an unresolved linked Jira issue you can
+    see). Score = time left vs the priority's target (P1 24h, P2 72h, P3 120h, P4 240h) + priority +
+    no activity for 8/24/48/72h (P1-P4) + reopened + waiting on an unresolved issue. `by_level`
+    counts all open cases in scope."""
+    order = {"low": 0, "medium": 1, "high": 2}
+
+    def body(conn: Connection) -> dict[str, Any]:
+        data = sla.queue_rows(conn, scope)
+        kept = [i for i in data["items"] if order[i["risk"]["level"]] >= order[min_level]]
+        items = []
+        for i in kept[:limit]:
+            items.append(evidence(
+                SERVER, "case", i["number"], i["title"], i["updated_at"],
+                "; ".join(r["label"] for r in i["risk"]["reasons"]) or "No risk flags",
+                {k: i[k] for k in ("customer_id", "customer_name", "product", "version", "priority", "state",
+                                   "assignment_group", "assigned_to", "assigned_to_me", "sla_due_at", "sla_breached")}
+                | {"risk": i["risk"]}))
+        out = envelope(items, len(kept), None,
+                       f"Risk computed at {data['now']} over open cases you can see"
+                       + (" that are assigned to you or your groups." if scope == "queue" else "."),
+                       truncated=len(kept) > limit)
+        out["by_level"] = data["by_level"]
+        out["scope"] = scope
+        return out
+
+    return await run_tool(SERVER, "sla_risk", body)

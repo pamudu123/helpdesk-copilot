@@ -13,8 +13,9 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from .auth import User
-from .db import rows
-from .evidence import SOURCES, error, iso, jsonable, record_url
+from .db import one, rows
+from . import sla, watches
+from .evidence import ISSUE_KEY_RE, SOURCES, error, iso, jsonable, record_url
 from .runtime import SERVERS, rt
 from .servers import jira as jira_srv
 from .servers import servicenow as sn_srv
@@ -140,9 +141,149 @@ async def admin_state(request: Request) -> JSONResponse:
     return JSONResponse({"servers": runtime.state()})
 
 
+# --- My queue and watched issues (CONTRACTS.md section 8b) ------------------------------------
+
+async def _as_user(request: Request, fn, read_only: bool = True):
+    user = _user(request)
+    return await anyio.to_thread.run_sync(lambda: rt().db.as_user(user, fn, read_only=read_only))
+
+
+def _unavailable() -> JSONResponse:
+    return JSONResponse(error("source_unavailable", "database unavailable"), status_code=503)
+
+
+async def get_queue(request: Request) -> JSONResponse:
+    scope = request.query_params.get("scope", "queue")
+    if scope not in ("queue", "visible"):
+        return JSONResponse(error("bad_request", "scope must be 'queue' or 'visible'"), status_code=400)
+    if rt().is_down("servicenow"):
+        return JSONResponse(error("source_unavailable", "servicenow is currently unavailable"), status_code=503)
+    try:
+        data = await _as_user(request, lambda c: sla.queue_rows(c, scope))
+    except psycopg.OperationalError:
+        return _unavailable()
+    log.info("queue_view", extra={"fields": {"user": _user(request).sub, "scope": scope, "items": data["total"]}})
+    return JSONResponse(jsonable(data))
+
+
+def _issue_key(raw: object) -> str | None:
+    key = str(raw or "").strip().upper()
+    return key if ISSUE_KEY_RE.match(key) else None
+
+
+async def get_watches(request: Request) -> JSONResponse:
+    if rt().is_down("jira"):
+        return JSONResponse(error("source_unavailable", "jira is currently unavailable"), status_code=503)
+    try:
+        items = await _as_user(request, watches.list_watches)
+    except psycopg.OperationalError:
+        return _unavailable()
+    return JSONResponse(jsonable({"items": items, "total": len(items),
+                                  "changed": sum(1 for i in items if i["changed"])}))
+
+
+async def post_watch(request: Request) -> JSONResponse:
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    key = _issue_key(body.get("issue_key") if isinstance(body, dict) else None)
+    if key is None:
+        return JSONResponse(error("bad_request", 'expected JSON body {"issue_key": "PORT-4821"}'), status_code=400)
+    if rt().is_down("jira"):
+        return JSONResponse(error("source_unavailable", "jira is currently unavailable"), status_code=503)
+    try:
+        res = await _as_user(request, lambda c: watches.upsert_watch(c, key), read_only=False)
+    except psycopg.OperationalError:
+        return _unavailable()
+    if res is None:
+        return _not_found()
+    log.info("watch", extra={"fields": {"user": _user(request).sub, "issue": key}})
+    return JSONResponse(res)
+
+
+async def delete_watch(request: Request) -> JSONResponse:
+    key = _issue_key(request.path_params["key"])
+    if key is None:
+        return _not_found()
+    try:
+        removed = await _as_user(request, lambda c: watches.delete_watch(c, key), read_only=False)
+    except psycopg.OperationalError:
+        return _unavailable()
+    return JSONResponse({"issue_key": key, "watching": False, "removed": removed})
+
+
+# Demo control: change a Jira issue's fix version / status so "Changed since you watched" can be
+# shown. Uses the service connection (like the down switches) and remembers the original values
+# so {"reset": true} restores them.
+_JIRA_ORIGINALS: dict[str, dict[str, Any]] = {}
+
+
+def _admin_ok(request: Request) -> bool:
+    supplied = request.headers.get("x-admin-token", "")
+    return hmac.compare_digest(supplied.encode(), rt().settings.admin_token.encode())
+
+
+def _jira_edit(key: str, body: dict[str, Any]) -> dict[str, Any] | None:
+    with rt().db.pool.connection() as conn:
+        with conn.transaction():
+            cur = one(conn, "select key, status, fix_versions from jira.issue where key = %s for update", [key])
+            if cur is None:
+                return None
+            if body.get("reset"):
+                orig = _JIRA_ORIGINALS.pop(key, None)
+                if orig is not None:
+                    conn.execute("update jira.issue set status = %s, fix_versions = %s, updated_at = %s where key = %s",
+                                 [orig["status"], orig["fix_versions"], orig["updated_at"], key])
+            else:
+                if key not in _JIRA_ORIGINALS:
+                    full = one(conn, "select status, fix_versions, updated_at from jira.issue where key = %s", [key])
+                    _JIRA_ORIGINALS[key] = dict(full or {})
+                status = body.get("status") or cur["status"]
+                fix = body["fix_versions"] if "fix_versions" in body else cur["fix_versions"]
+                conn.execute("update jira.issue set status = %s, fix_versions = %s, updated_at = now() where key = %s",
+                             [status, list(fix), key])
+            after = one(conn, "select key, status, fix_versions, updated_at from jira.issue where key = %s", [key])
+    return {"issue": jsonable(after), "modified": key in _JIRA_ORIGINALS}
+
+
+async def admin_jira(request: Request) -> JSONResponse:
+    if not _admin_ok(request):
+        return JSONResponse(error("unauthorized", "invalid admin token"), status_code=401)
+    if request.method == "GET":
+        return JSONResponse({"modified": sorted(_JIRA_ORIGINALS)})
+    key = _issue_key(request.path_params.get("key"))
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    ok = isinstance(body, dict) and key is not None and (
+        body.get("reset") is True
+        or ("fix_versions" in body and isinstance(body["fix_versions"], list)
+            and all(isinstance(v, str) and 0 < len(v) <= 40 for v in body["fix_versions"]))
+        or (isinstance(body.get("status"), str) and 0 < len(body["status"]) <= 40))
+    if not ok:
+        return JSONResponse(error("bad_request", 'body must be {"fix_versions": [..]}, {"status": ".."} or {"reset": true}'),
+                            status_code=400)
+    try:
+        res = await anyio.to_thread.run_sync(lambda: _jira_edit(key, body))
+    except psycopg.OperationalError:
+        return _unavailable()
+    if res is None:
+        return _not_found()
+    log.info("admin_jira", extra={"fields": {"issue": key, "reset": bool(body.get("reset"))}})
+    return JSONResponse(res)
+
+
 routes = [
     Route("/health", health, methods=["GET"]),
     Route("/records/{source}/{id}", get_record, methods=["GET"]),
     Route("/links/{link_id:int}/review", review_link, methods=["POST"]),
     Route("/admin/state", admin_state, methods=["GET", "POST"]),
+    Route("/queue", get_queue, methods=["GET"]),
+    Route("/watches", get_watches, methods=["GET"]),
+    Route("/watches", post_watch, methods=["POST"]),
+    Route("/watches/{key}", delete_watch, methods=["DELETE"]),
+    Route("/admin/jira", admin_jira, methods=["GET"]),
+    Route("/admin/jira/{key}", admin_jira, methods=["POST"]),
 ]
