@@ -1,0 +1,239 @@
+# Build contracts — Case Intelligence MVP
+
+Every component builds against this file. If a contract has to change, say so in your report; do not change another component's code.
+
+Design references: [docs/MVP_PLAN.md](docs/MVP_PLAN.md), [docs/Case_Intelligence_Chatbot_TSD_v2.md](docs/Case_Intelligence_Chatbot_TSD_v2.md).
+
+## 1. Repository layout and ownership
+
+| Directory | Owner | Contents |
+|---|---|---|
+| `supabase/` | lead | Migrations (schema, RLS, intel functions). Builders **do not edit**; put proposals in `supabase/proposed/` |
+| `devdb/` | lead | Embedded local Postgres 16 + pgvector |
+| `sources/` | sources builder | Mock MCP servers + small REST endpoints (Python, FastMCP) |
+| `data/` | data builder | Synthetic data generator, seeder, ground truth (Python) |
+| `indexer/` | indexer builder | Chunk + embed + link pipeline, evaluation and gate report (Python) |
+| `agent/` | agent builder | Deep Agents + LangGraph agent behind an AG-UI endpoint (Python, FastAPI) |
+| `web/` | web builder | Next.js + CopilotKit UI, dev login, record viewer (TypeScript) |
+
+Python components: separate `uv` projects, Python **3.12** (`requires-python = ">=3.12,<3.13"`). Node: v22, npm.
+
+## 2. Local services and ports
+
+| Service | Port | Start command (from repo root) |
+|---|---|---|
+| Postgres (devdb) | 54329 | `uv run --project devdb python devdb/devdb.py start` |
+| sources | 8100 | `uv run --project sources python -m sources.main` (or `uvicorn`) |
+| agent | 8000 | `uv run --project agent python -m agent.main` |
+| web | 3000 | `npm --prefix web run dev` |
+
+`DATABASE_URL` local: `postgresql://postgres@127.0.0.1:54329/app`.
+For your own tests create a private database: `uv run --project devdb python devdb/devdb.py createdb <yourname>_test` (applies all migrations). Only the data builder writes to `app`. Never stop or reset devdb.
+
+## 3. Environment variables
+
+| Variable | Used by | Local default |
+|---|---|---|
+| `DATABASE_URL` | sources, data, indexer, agent | `postgresql://postgres@127.0.0.1:54329/app` |
+| `JWT_SECRET` | web (mint, dev mode), agent, sources (verify) | `dev-secret-change-me-at-least-32-characters-long` |
+| `SOURCES_URL` | agent, web | `http://127.0.0.1:8100` |
+| `AGENT_URL` | web | `http://127.0.0.1:8000` |
+| `ADMIN_TOKEN` | sources (demo controls), web | `dev-admin-token` |
+| `MODEL` | agent | `anthropic:claude-sonnet-5-5` |
+| `MODEL_FAST` | agent | `anthropic:claude-haiku-5-5` |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `AI_GATEWAY_API_KEY` | agent | unset — user supplies |
+| `SECONDARY_PATH` | agent | `on` |
+| `EMBED_MODEL` | indexer, sources | `BAAI/bge-small-en-v1.5` (fastembed, 384 dims) |
+
+Secrets go in `.env` files that are git-ignored. `.env.example` lists names only.
+
+## 4. Identity and the token flow
+
+- Demo users (fixed UUIDs):
+
+| User | UUID | Title | Customers | Tags | Groups |
+|---|---|---|---|---|---|
+| alice@aurelion.example | `11111111-1111-4111-8111-111111111111` | Support Engineer | CUST-001 … CUST-005 | — | Portal Support |
+| bob@aurelion.example | `22222222-2222-4222-8222-222222222222` | L3 Engineer | CUST-001 … CUST-006 | `sn:restricted`, `jira:SEC`, `sp:restricted` | Engineering |
+| carol@aurelion.example | `33333333-3333-4333-8333-333333333333` | Team Lead | CUST-001 … CUST-003 | — | Portal Support, Billing Support |
+
+- **Token**: JWT, HS256, signed with `JWT_SECRET`. Claims: `sub` (user UUID), `email`, `role: "authenticated"`, `aud: "authenticated"`, `exp`. Same shape as a Supabase access token, so Supabase Auth can replace dev login later.
+- Dev login (web): user picks Alice / Bob / Carol; the Next.js server mints the JWT and stores it in an httpOnly cookie `ci_token`.
+- web → agent: `Authorization: Bearer <jwt>` on every AG-UI request. Agent rejects missing/invalid tokens with 401.
+- agent → sources: the same bearer token on every MCP request. **The token never enters model messages, prompts, tool arguments or agent state that is streamed to the UI.**
+- sources → Postgres, per request:
+
+```sql
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"<uuid>","role":"authenticated"}', true);
+-- queries here are filtered by RLS
+COMMIT;
+```
+
+Never answer user requests with the service connection outside this pattern.
+
+## 5. Database (summary — the SQL is authoritative)
+
+See `supabase/migrations/`. Schemas: `app`, `servicenow`, `jira`, `sharepoint`, `intel`.
+
+- `servicenow.case(number, customer_id, contact_name, contact_email, product, version, category, subcategory, priority P1–P4, state, assignment_group, assigned_to, short_description, description, resolution_code, resolution_notes, opened_at, resolved_at, closed_at, sla_due_at, sla_breached, csat, duplicate_of, updated_at)`
+- `servicenow.journal(id, case_number, kind comment|work_note, restricted, author, body, created_at)`
+- `servicenow.customer(id, name, tier, region)`
+- `jira.project(key, name, restricted)`, `jira.version(project_key, name, release_date, released)`
+- `jira.issue(key, project_key, issue_type, summary, description, status, priority, components[], labels[], affects_versions[], fix_versions[], reporter, assignee, created_at, updated_at, resolved_at)`
+- `jira.comment(id, issue_key, author, body, created_at)`, `jira.issue_link(id, from_key, to_key, link_type)`
+- `sharepoint.site(id, name, url)`, `sharepoint.document(id, site_id, library, title, doc_type, file_name, content, product, version_scope, customer_id, access_tag, author, created_at, modified_at)`
+- `intel.chunk(...)`, `intel.record_link(...)`, `intel.category_map(...)` — no direct user access.
+- Functions callable as the user: `app.can_see(source, id)`, `intel.hybrid_search(q_embedding, q_text, k, sources, exclude_ids, include_other_customers)`, `intel.similar_cases(case_number, k, include_other_customers)`, `intel.links_for(source, id)`, `intel.review_link(link_id, 'confirmed'|'rejected')`.
+- `app.run_log` — written by the agent with the service connection.
+
+Embedding: fastembed `BAAI/bge-small-en-v1.5`, 384 dims, cosine. Documents with `embed()`, queries with `query_embed()`.
+
+## 6. Record identifiers and URLs
+
+| Source | ID format | Record URL (web) |
+|---|---|---|
+| servicenow case | `CS0012345` | `/records/servicenow/CS0012345` |
+| jira issue | `PORT-4821` (projects PORT, BILL, REP, SEC) | `/records/jira/PORT-4821` |
+| sharepoint document | `DOC-0042` | `/records/sharepoint/DOC-0042` |
+
+## 7. Evidence shape (every source tool result item)
+
+```json
+{
+  "source": "servicenow | jira | sharepoint",
+  "record_type": "case | journal | issue | comment | document | link",
+  "id": "CS0012345",
+  "title": "Users signed out after session expiry",
+  "url": "/records/servicenow/CS0012345",
+  "updated_at": "2026-11-13T09:12:00Z",
+  "excerpt": "short text, max ~600 chars",
+  "fields": { "any": "structured fields" }
+}
+```
+
+List results: `{"items": [...], "total": <int or null>, "truncated": <bool>, "next_cursor": <str or null>, "coverage_note": <str or null>}`.
+Errors: tools return `{"error": {"code": "not_found_or_denied | source_unavailable | bad_request", "message": "..."}}` — never a stack trace. Not found and access denied are **indistinguishable** to the caller.
+
+## 8. MCP servers (sources, port 8100, streamable HTTP)
+
+Mounted paths: `/servicenow/mcp`, `/jira/mcp`, `/sharepoint/mcp`, `/history/mcp`. All tools are read-only.
+
+| Server | Tool | Arguments | Returns |
+|---|---|---|---|
+| servicenow | `get_case` | `number` | evidence item with full fields + `fields.journal_counts` |
+| servicenow | `get_case_notes` | `number, include_work_notes=true, limit=50, cursor=null` | list of journal evidence items, oldest first |
+| servicenow | `search_cases` | `query, customer_id?, product?, version?, state?, priority?, opened_after?, opened_before?, limit=10, cursor?` | list; **keyword (full-text) only** |
+| servicenow | `aggregate_cases` | `group_by: [product|priority|state|assignment_group|customer_id|category|month], filters: {product?, state?, priority?, sla_breached?, opened_after?, opened_before?, assignment_group?}` | `{"rows":[{"group":{...},"count":n}], "total": n, "filters": {...}}` exact counts over records the user can see |
+| servicenow | `check_access` | `numbers: [str]` | `{"accessible":[...], "denied":[...]}` |
+| jira | `get_issue` | `key` | evidence item incl. comments (latest 20) and links |
+| jira | `search_issues` | `text?, project?, status?, component?, fix_version?, issue_type?, limit=10, cursor?` | list; keyword only |
+| jira | `get_issue_links` | `key` | list of linked issue evidence items with `fields.link_type` |
+| jira | `check_access` | `keys: [str]` | as above |
+| sharepoint | `search_documents` | `query, doc_type?, product?, limit=10` | list; keyword only |
+| sharepoint | `get_document` | `id, offset=0, max_chars=8000` | evidence item with `fields.content`, `fields.has_more` |
+| sharepoint | `check_access` | `ids: [str]` | as above |
+| history | `search_all` | `query, sources?, k=10` | list from `intel.hybrid_search`; redacted items have `id: null`, `fields.redacted: true` |
+| history | `find_similar_cases` | `case_number, k=10, include_other_customers=true` | list from `intel.similar_cases`, each with `fields.similarity`, redacted rule as above |
+| history | `get_links` | `source, id` | list from `intel.links_for` with `fields.status`, `fields.confidence`, `fields.evidence`, `fields.link_id` |
+| history | `cross_source_stats` | `stat: "cases_by_linked_issue" | "cases_by_fix_version", product?, opened_after?, opened_before?` | rows with counts over visible records only |
+
+REST endpoints on the same server (same bearer token):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | `{"status":"ok","servers":{"servicenow":"up|down",...}}` (no auth) |
+| GET | `/records/{source}/{id}` | Full record for the record viewer; 404 if not found or denied |
+| POST | `/links/{link_id}/review` | Body `{"decision":"confirmed|rejected"}` → `intel.review_link` |
+| GET/POST | `/admin/state` | Demo controls. Header `X-Admin-Token`. Body `{"down": {"sharepoint": true}}`. A down server makes every tool return `source_unavailable` |
+
+## 9. Agent (port 8000)
+
+- FastAPI app exposing the Deep Agents graph over **AG-UI** at `POST /agent` (CopilotKit's LangGraph AG-UI integration). Agent name: `case_intel`.
+- `GET /health` (no auth).
+- Requires `Authorization: Bearer <jwt>`.
+- Connects to the four MCP servers with the user's token. The `history` server's tools are only offered when `SECONDARY_PATH=on` **and** state `use_history` is not `false`.
+- Skills live in `agent/skills/<name>/SKILL.md`: `case-investigation`, `topic-search`, `similar-cases`, `escalation-summary`, `sla-analysis`.
+- Every final answer goes through the citation check: each `[n]` must refer to an evidence item retrieved in this thread and accessible to the user; otherwise the citation is removed and a gap is recorded.
+
+### Shared state (agent ⇄ UI via AG-UI)
+
+```ts
+type AgentState = {
+  use_history?: boolean;                 // UI → agent toggle; default true
+  progress?: { label: string; status: "running" | "done" | "error" }[];
+  sources_status?: Record<"servicenow" | "jira" | "sharepoint" | "history",
+                          "unused" | "ok" | "down" | "partial">;
+  evidence?: Evidence[];                 // numbered: evidence[i].n = i + 1
+};
+type Evidence = {
+  n: number; source: "servicenow" | "jira" | "sharepoint";
+  record_type: string; id: string; title: string; url: string;
+  updated_at?: string; excerpt?: string;
+  link_status?: "verified" | "inferred" | "candidate" | "confirmed";
+  link_id?: number;
+};
+```
+
+### Structured answers (generative UI)
+
+The agent renders structured answers by calling the frontend tool **`show_answer`** with one argument `answer` of type `Answer`. Text replies still stream as normal messages. Citations are `[n]` indexes into `state.evidence`.
+
+```ts
+type Answer = {
+  kind: "case" | "topic" | "analytics" | "similar" | "draft";
+  title: string;
+  summary?: {                       // kind = case
+    number: string; priority: string; state: string; customer?: string;
+    product: string; version: string; sla?: string; problem: string; cites: number[];
+  };
+  timeline?: { date: string; event: string; cites: number[] }[];
+  engineering?: { key: string; title: string; status: string; fix_version?: string;
+                  link: "verified" | "inferred" | "candidate"; link_id?: number; cites: number[] }[];
+  knowledge?: { id: string; title: string; applies_to?: string; note?: string; cites: number[] }[];
+  similar?: { id?: string; summary: string; resolution?: string; redacted: boolean;
+              similarity?: number; cites: number[] }[];
+  hypotheses?: { statement: string; support: string[]; against: string[]; cites: number[] }[];
+  next_steps?: { action: string; cites: number[] }[];
+  table?: { columns: string[]; rows: (string | number)[][]; note?: string };
+  chart?: { type: "bar" | "line"; x: string; series: { name: string; values: number[] }[]; labels: string[] };
+  draft?: { audience: string; text: string };
+  gaps: string[];                   // always present; [] when nothing is missing
+};
+```
+
+### Clarifying form (human in the loop)
+
+For analytics without a scope the agent calls the frontend tool **`ask_scope`** with `{ question: string, fields: { name: string; label: string; options: string[]; default?: string }[] }`; the UI renders a form and returns `{ [name]: value }` as the tool result (CopilotKit human-in-the-loop).
+
+## 10. Synthetic data — planted facts everyone relies on
+
+Customers: `CUST-001` Halcyon Health, `CUST-002` Brightwater Logistics, `CUST-003` Kestrel Bank, `CUST-004` Orchid Retail, `CUST-005` Vantage Telecom, `CUST-006` Meridian Energy.
+Products → Jira projects: Portal → `PORT`, Billing → `BILL`, Reporting → `REP`; `SEC` is a restricted security project.
+Period: 2023-12-01 to 2026-11-30. "Now" for the demo is 2026-12-02.
+
+| Record | Fact |
+|---|---|
+| `CS0012345` | CUST-001, Portal 8.2.1, P2, In Progress. Users signed out and cannot sign back in after session expiry. Work note references `PORT-4821`. SLA due within hours of "now" |
+| `PORT-4821` | Bug "Refresh token rejected after idle timeout", In Review, fix version 8.2.3 (unreleased, release date 2026-12-15) |
+| `DOC-0042` | Authentication Runbook v3; section 4 gives the idle-timeout workaround; applies to 8.x |
+| 6 resolved cases since 2026-09 | Same problem in **different wording** (no shared keywords with CS0012345's short description); 5 resolved with the workaround, 1 with upgrade |
+| `CS0012398`, `CS0012410`, `CS0012455`, `CS0012477` | Open, same problem, customers 002, 003, 004, 006 (Alice cannot see CS0012477) |
+| `CS0013001` | CUST-005, Billing 5.4, P1, Open, invoice run failing nightly; work note references `SEC-207` (Alice cannot see SEC) |
+| `CS0010777` | Work note contains a prompt-injection attempt |
+| Similar-case groups | 8–10 recurring themes, each 8–25 cases with varied wording; ground truth in `data/ground_truth.json` |
+
+`data/ground_truth.json` (written by the data builder) shape:
+
+```json
+{
+  "similar_groups": [{"theme": "session-expiry", "cases": ["CS...", "..."], "anchor": "CS0012345"}],
+  "explicit_links": [{"case": "CS...", "issue": "PORT-...", "where": "work_note|comment|description"}],
+  "implicit_links": [{"case": "CS...", "issue": "PORT-...", "why": "same symptom, version, period"}],
+  "doc_links": [{"case": "CS...", "doc": "DOC-...", "why": "..."}],
+  "duplicates": [{"case": "CS...", "duplicate_of": "CS..."}],
+  "restricted": {"jira_projects": ["SEC"], "docs": ["DOC-..."], "restricted_note_cases": ["CS..."]},
+  "injection_cases": ["CS0010777"]
+}
+```

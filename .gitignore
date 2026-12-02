@@ -1,0 +1,23 @@
+# env and secrets
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# node
+node_modules/
+.next/
+.vercel/
+
+# local db
+devdb/.data/
+devdb/.data.log
+
+# caches
+.cache/
+*.log
