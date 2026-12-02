@@ -21,3 +21,6 @@ devdb/.data.log
 # caches
 .cache/
 *.log
+
+# office lock files
+~$*

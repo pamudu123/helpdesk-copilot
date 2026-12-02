@@ -110,7 +110,7 @@ def create_app(
         if st.checkpointer is None:
             if settings.checkpointer == "postgres":
                 try:
-                    st.checkpointer, opened_pool = await open_checkpointer(settings.database_url)
+                    st.checkpointer, opened_pool = await open_checkpointer(settings.database_url, settings.db_pooler)
                     st.pool = st.pool or opened_pool
                 except Exception as exc:
                     log.error("Postgres checkpointer unavailable (%s); refusing to start without persistence", type(exc).__name__)

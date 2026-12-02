@@ -65,7 +65,7 @@ class Runtime:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.db = Database(settings.database_url, settings.pool_min, settings.pool_max,
-                           settings.statement_timeout_ms)
+                           settings.statement_timeout_ms, pooler=settings.db_pooler)
         self.embedder = Embedder(settings.embed_model)
         self._down: dict[str, bool] = {s: False for s in SERVERS}
         self._lock = threading.Lock()

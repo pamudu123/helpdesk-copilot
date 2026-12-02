@@ -19,13 +19,19 @@ T = TypeVar("T")
 
 
 class Database:
-    def __init__(self, url: str, min_size: int = 1, max_size: int = 10, statement_timeout_ms: int = 15000):
+    def __init__(self, url: str, min_size: int = 1, max_size: int = 10, statement_timeout_ms: int = 15000,
+                 pooler: str = ""):
         self.statement_timeout_ms = statement_timeout_ms
+        kwargs: dict[str, Any] = {"row_factory": dict_row, "autocommit": False, "application_name": "sources"}
+        if pooler == "transaction":
+            # A transaction-mode pooler hands each transaction to any server connection, so
+            # server-side prepared statements cannot be reused: turn them off.
+            kwargs["prepare_threshold"] = None
         self.pool = ConnectionPool(
             url,
             min_size=min_size,
             max_size=max_size,
-            kwargs={"row_factory": dict_row, "autocommit": False, "application_name": "sources"},
+            kwargs=kwargs,
             check=ConnectionPool.check_connection,
             open=False,
             timeout=10,

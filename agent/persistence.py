@@ -20,23 +20,39 @@ log = logging.getLogger("agent.db")
 CHECKPOINT_SCHEMA = "langgraph"
 
 
-async def open_checkpointer(database_url: str):
+def checkpoint_pool_kwargs(pooler: str = "") -> dict[str, Any]:
+    """Connection settings for the checkpointer pool.
+
+    Direct or session-mode connections: prepared statements on, `search_path` set per connection.
+    Transaction-mode pooler (`pooler="transaction"`, e.g. Supabase Supavisor on :6543): prepared
+    statements off and no startup `options`, because each transaction may run on a different server
+    connection. There the login role must default to the schema instead
+    (`alter role agent_svc set search_path = langgraph`, supabase/proposed/).
+    """
+    kwargs: dict[str, Any] = {"autocommit": True, "row_factory": dict_row}
+    if pooler == "transaction":
+        kwargs["prepare_threshold"] = None
+    else:
+        kwargs["prepare_threshold"] = 0
+        kwargs["options"] = f"-c search_path={CHECKPOINT_SCHEMA}"
+    return kwargs
+
+
+async def open_checkpointer(database_url: str, pooler: str = ""):
     """Return (saver, pool). Creates the `langgraph` schema and the checkpoint tables if needed."""
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-    async with await AsyncConnection.connect(database_url, autocommit=True) as conn:
+    connect_kwargs: dict[str, Any] = {"autocommit": True}
+    if pooler == "transaction":
+        connect_kwargs["prepare_threshold"] = None
+    async with await AsyncConnection.connect(database_url, **connect_kwargs) as conn:
         await conn.execute(f"create schema if not exists {CHECKPOINT_SCHEMA}")
     pool = AsyncConnectionPool(
         conninfo=database_url,
         min_size=1,
         max_size=10,
         open=False,
-        kwargs={
-            "autocommit": True,
-            "prepare_threshold": 0,
-            "row_factory": dict_row,
-            "options": f"-c search_path={CHECKPOINT_SCHEMA}",
-        },
+        kwargs=checkpoint_pool_kwargs(pooler),
     )
     await pool.open(wait=True, timeout=10)
     saver = AsyncPostgresSaver(pool)

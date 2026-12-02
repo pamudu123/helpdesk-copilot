@@ -59,6 +59,7 @@ class Settings:
     model_call_limit: int
     mcp_timeout_s: float
     checkpointer: str  # "postgres" | "memory"
+    db_pooler: str = ""  # "transaction" for a transaction-mode pooler (Supabase :6543)
     host: str = "127.0.0.1"
     port: int = 8000
     cors_origins: list[str] = field(default_factory=list)
@@ -84,6 +85,7 @@ class Settings:
             quick_path=_flag(os.environ.get("QUICK_PATH"), True),
             quick_max_model_calls=_int("QUICK_MAX_MODEL_CALLS", 4),
             checkpointer=os.environ.get("AGENT_CHECKPOINTER", "postgres"),
+            db_pooler=(os.environ.get("DB_POOLER") or "").strip().lower(),
             host=os.environ.get("AGENT_HOST", "127.0.0.1"),
             port=_int("AGENT_PORT", 8000),
             cors_origins=[o for o in os.environ.get("AGENT_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if o],

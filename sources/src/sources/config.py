@@ -40,6 +40,9 @@ class Settings:
     pool_min: int = 1
     pool_max: int = 10
     statement_timeout_ms: int = 15000
+    # "transaction" when DATABASE_URL points at a transaction-mode pooler (Supabase Supavisor :6543),
+    # which does not support prepared statements. Empty for a direct or session-mode connection.
+    db_pooler: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -56,4 +59,5 @@ class Settings:
             host=os.environ.get("SOURCES_HOST") or "127.0.0.1",
             port=int(os.environ.get("SOURCES_PORT") or 8100),
             pool_max=int(os.environ.get("SOURCES_POOL_MAX") or 10),
+            db_pooler=(os.environ.get("DB_POOLER") or "").strip().lower(),
         )
