@@ -39,11 +39,11 @@ For your own tests create a private database: `uv run --project devdb python dev
 | `SOURCES_URL` | agent, web | `http://127.0.0.1:8100` |
 | `AGENT_URL` | web | `http://127.0.0.1:8000` |
 | `ADMIN_TOKEN` | sources (demo controls), web | `dev-admin-token` |
-| `MODEL` | agent | `anthropic:claude-sonnet-5-5` |
-| `MODEL_FAST` | agent | `anthropic:claude-haiku-5-5` |
+| `MODEL` | agent (reasoning and synthesis) | `openai:gpt-6.1-terra` |
+| `MODEL_FAST` | agent (simple lookups, summaries, routing, subagents) | `openai:gpt-6-luna` |
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `AI_GATEWAY_API_KEY` | agent | unset — user supplies |
 | `SECONDARY_PATH` | agent | `on` |
-| `EMBED_MODEL` | indexer, sources | `BAAI/bge-small-en-v1.5` (fastembed, 384 dims) |
+| `EMBED_MODEL` | indexer, sources | `text-embedding-3-small` (OpenAI, 1536 dims; key `OPENAI_API_KEY`) |
 
 Secrets go in `.env` files that are git-ignored. `.env.example` lists names only.
 
@@ -88,7 +88,7 @@ See `supabase/migrations/`. Schemas: `app`, `servicenow`, `jira`, `sharepoint`, 
 - Functions callable as the user: `app.can_see(source, id)`, `intel.hybrid_search(q_embedding, q_text, k, sources, exclude_ids, include_other_customers)`, `intel.similar_cases(case_number, k, include_other_customers)`, `intel.links_for(source, id)`, `intel.review_link(link_id, 'confirmed'|'rejected')`.
 - `app.run_log` — written by the agent with the service connection.
 
-Embedding: fastembed `BAAI/bge-small-en-v1.5`, 384 dims, cosine. Documents with `embed()`, queries with `query_embed()`.
+Embedding: OpenAI `text-embedding-3-small`, 1536 dims, cosine, via `OPENAI_API_KEY` from the repo-root `.env`. Same model for documents and queries (no query prefix). Batch document requests (up to ~1,000 inputs per call), retry on 429 with backoff.
 
 ## 6. Record identifiers and URLs
 

@@ -590,8 +590,8 @@ Context is kept small by loading skills and tools only when needed, storing larg
 
 | Role | Deployment | Why |
 |---|---|---|
-| Reasoning and synthesis | `gpt-5` on Foundry | Planning, multi-source synthesis, tool use |
-| Simple lookups, summaries, routing | `gpt-5-mini` on Foundry | Lower cost and latency for about half of requests |
+| Reasoning and synthesis | `gpt-6.1-terra` on Foundry | Planning, multi-source synthesis, tool use |
+| Simple lookups, summaries, routing | `gpt-6-luna` on Foundry | Lower cost and latency for about half of requests |
 | Embeddings | `text-embedding-3-large`, 1,024 dimensions | Quality with a third of the full-size vector storage |
 
 Model names are held in configuration. A model change goes through the golden-set regression before release (section 10.4).

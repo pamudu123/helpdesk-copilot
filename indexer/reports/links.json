@@ -1,0 +1,425 @@
+{
+  "explicit_stats": {
+    "matches": 331,
+    "restricted_note_refs_skipped": 5,
+    "jira_to_jira_skipped": 2
+  },
+  "candidate_pairs": 22150,
+  "thresholds": {
+    "issue": {
+      "upper": 0.98,
+      "lower": 0.97
+    },
+    "doc": {
+      "upper": 0.93,
+      "lower": 0.93
+    }
+  },
+  "links_by_type_status": {
+    "documented_in:inferred": 92,
+    "documented_in:verified": 210,
+    "fixed_by:inferred": 10,
+    "fixed_by:verified": 16,
+    "references:candidate": 23,
+    "references:conflicting": 3,
+    "references:inferred": 91,
+    "references:verified": 95,
+    "similar_to:candidate": 2,
+    "similar_to:inferred": 17,
+    "similar_to:verified": 10
+  },
+  "write": {
+    "written": 569,
+    "skipped_due_to_feedback": 0,
+    "deleted_stale": 0,
+    "feedback_rows_preserved": 0
+  },
+  "timings_s": {
+    "load": 1.679,
+    "explicit": 0.246,
+    "blocking+semantic": 1.979,
+    "score": 5.379,
+    "write": 0.239
+  },
+  "evaluation": {
+    "all": {
+      "issue": {
+        "per_label": {
+          "verified": {
+            "tp": 101,
+            "predicted": 101,
+            "truth": 201,
+            "precision": 1.0,
+            "recall": 0.502,
+            "f1": 0.669
+          },
+          "inferred": {
+            "tp": 58,
+            "predicted": 101,
+            "truth": 201,
+            "precision": 0.574,
+            "recall": 0.289,
+            "f1": 0.384
+          },
+          "candidate": {
+            "tp": 9,
+            "predicted": 23,
+            "truth": 201,
+            "precision": 0.391,
+            "recall": 0.045,
+            "f1": 0.08
+          },
+          "conflicting": {
+            "tp": 3,
+            "predicted": 3,
+            "truth": 201,
+            "precision": 1.0,
+            "recall": 0.015,
+            "f1": 0.029
+          }
+        },
+        "cumulative": {
+          "explicit_only": {
+            "tp": 101,
+            "predicted": 101,
+            "truth": 201,
+            "precision": 1.0,
+            "recall": 0.502,
+            "f1": 0.669
+          },
+          "explicit+inferred": {
+            "tp": 159,
+            "predicted": 202,
+            "truth": 201,
+            "precision": 0.787,
+            "recall": 0.791,
+            "f1": 0.789
+          },
+          "explicit+inferred+candidate": {
+            "tp": 171,
+            "predicted": 228,
+            "truth": 201,
+            "precision": 0.75,
+            "recall": 0.851,
+            "f1": 0.797
+          }
+        }
+      },
+      "doc": {
+        "per_label": {
+          "verified": {
+            "tp": 36,
+            "predicted": 37,
+            "truth": 124,
+            "precision": 0.973,
+            "recall": 0.29,
+            "f1": 0.447
+          },
+          "inferred": {
+            "tp": 70,
+            "predicted": 92,
+            "truth": 124,
+            "precision": 0.761,
+            "recall": 0.565,
+            "f1": 0.648
+          },
+          "candidate": {
+            "tp": 0,
+            "predicted": 0,
+            "truth": 124,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "conflicting": {
+            "tp": 0,
+            "predicted": 0,
+            "truth": 124,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        "cumulative": {
+          "explicit_only": {
+            "tp": 36,
+            "predicted": 37,
+            "truth": 124,
+            "precision": 0.973,
+            "recall": 0.29,
+            "f1": 0.447
+          },
+          "explicit+inferred": {
+            "tp": 106,
+            "predicted": 129,
+            "truth": 124,
+            "precision": 0.822,
+            "recall": 0.855,
+            "f1": 0.838
+          },
+          "explicit+inferred+candidate": {
+            "tp": 106,
+            "predicted": 129,
+            "truth": 124,
+            "precision": 0.822,
+            "recall": 0.855,
+            "f1": 0.838
+          }
+        }
+      }
+    },
+    "test_split": {
+      "issue": {
+        "per_label": {
+          "verified": {
+            "tp": 61,
+            "predicted": 61,
+            "truth": 110,
+            "precision": 1.0,
+            "recall": 0.555,
+            "f1": 0.713
+          },
+          "inferred": {
+            "tp": 27,
+            "predicted": 48,
+            "truth": 110,
+            "precision": 0.562,
+            "recall": 0.245,
+            "f1": 0.342
+          },
+          "candidate": {
+            "tp": 4,
+            "predicted": 11,
+            "truth": 110,
+            "precision": 0.364,
+            "recall": 0.036,
+            "f1": 0.066
+          },
+          "conflicting": {
+            "tp": 0,
+            "predicted": 0,
+            "truth": 110,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        "cumulative": {
+          "explicit_only": {
+            "tp": 61,
+            "predicted": 61,
+            "truth": 110,
+            "precision": 1.0,
+            "recall": 0.555,
+            "f1": 0.713
+          },
+          "explicit+inferred": {
+            "tp": 88,
+            "predicted": 109,
+            "truth": 110,
+            "precision": 0.807,
+            "recall": 0.8,
+            "f1": 0.804
+          },
+          "explicit+inferred+candidate": {
+            "tp": 92,
+            "predicted": 120,
+            "truth": 110,
+            "precision": 0.767,
+            "recall": 0.836,
+            "f1": 0.8
+          }
+        }
+      },
+      "doc": {
+        "per_label": {
+          "verified": {
+            "tp": 18,
+            "predicted": 19,
+            "truth": 65,
+            "precision": 0.947,
+            "recall": 0.277,
+            "f1": 0.429
+          },
+          "inferred": {
+            "tp": 37,
+            "predicted": 47,
+            "truth": 65,
+            "precision": 0.787,
+            "recall": 0.569,
+            "f1": 0.661
+          },
+          "candidate": {
+            "tp": 0,
+            "predicted": 0,
+            "truth": 65,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "conflicting": {
+            "tp": 0,
+            "predicted": 0,
+            "truth": 65,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        "cumulative": {
+          "explicit_only": {
+            "tp": 18,
+            "predicted": 19,
+            "truth": 65,
+            "precision": 0.947,
+            "recall": 0.277,
+            "f1": 0.429
+          },
+          "explicit+inferred": {
+            "tp": 55,
+            "predicted": 66,
+            "truth": 65,
+            "precision": 0.833,
+            "recall": 0.846,
+            "f1": 0.84
+          },
+          "explicit+inferred+candidate": {
+            "tp": 55,
+            "predicted": 66,
+            "truth": 65,
+            "precision": 0.833,
+            "recall": 0.846,
+            "f1": 0.84
+          }
+        }
+      }
+    },
+    "train_split": {
+      "issue": {
+        "per_label": {
+          "verified": {
+            "tp": 40,
+            "predicted": 40,
+            "truth": 91,
+            "precision": 1.0,
+            "recall": 0.44,
+            "f1": 0.611
+          },
+          "inferred": {
+            "tp": 31,
+            "predicted": 53,
+            "truth": 91,
+            "precision": 0.585,
+            "recall": 0.341,
+            "f1": 0.431
+          },
+          "candidate": {
+            "tp": 5,
+            "predicted": 12,
+            "truth": 91,
+            "precision": 0.417,
+            "recall": 0.055,
+            "f1": 0.097
+          },
+          "conflicting": {
+            "tp": 3,
+            "predicted": 3,
+            "truth": 91,
+            "precision": 1.0,
+            "recall": 0.033,
+            "f1": 0.064
+          }
+        },
+        "cumulative": {
+          "explicit_only": {
+            "tp": 40,
+            "predicted": 40,
+            "truth": 91,
+            "precision": 1.0,
+            "recall": 0.44,
+            "f1": 0.611
+          },
+          "explicit+inferred": {
+            "tp": 71,
+            "predicted": 93,
+            "truth": 91,
+            "precision": 0.763,
+            "recall": 0.78,
+            "f1": 0.772
+          },
+          "explicit+inferred+candidate": {
+            "tp": 79,
+            "predicted": 108,
+            "truth": 91,
+            "precision": 0.731,
+            "recall": 0.868,
+            "f1": 0.794
+          }
+        }
+      },
+      "doc": {
+        "per_label": {
+          "verified": {
+            "tp": 18,
+            "predicted": 18,
+            "truth": 59,
+            "precision": 1.0,
+            "recall": 0.305,
+            "f1": 0.468
+          },
+          "inferred": {
+            "tp": 33,
+            "predicted": 45,
+            "truth": 59,
+            "precision": 0.733,
+            "recall": 0.559,
+            "f1": 0.635
+          },
+          "candidate": {
+            "tp": 0,
+            "predicted": 0,
+            "truth": 59,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "conflicting": {
+            "tp": 0,
+            "predicted": 0,
+            "truth": 59,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        "cumulative": {
+          "explicit_only": {
+            "tp": 18,
+            "predicted": 18,
+            "truth": 59,
+            "precision": 1.0,
+            "recall": 0.305,
+            "f1": 0.468
+          },
+          "explicit+inferred": {
+            "tp": 51,
+            "predicted": 63,
+            "truth": 59,
+            "precision": 0.81,
+            "recall": 0.864,
+            "f1": 0.836
+          },
+          "explicit+inferred+candidate": {
+            "tp": 51,
+            "predicted": 63,
+            "truth": 59,
+            "precision": 0.81,
+            "recall": 0.864,
+            "f1": 0.836
+          }
+        }
+      }
+    }
+  },
+  "pipeline_ver": "link-1.0"
+}

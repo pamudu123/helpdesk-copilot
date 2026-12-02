@@ -1,0 +1,180 @@
+[
+  {
+    "hash": "dc95bd01fbebedac",
+    "canonical": "CS0010100",
+    "duplicates": [
+      "CS0010172"
+    ],
+    "customers": [
+      "CUST-001",
+      "CUST-004"
+    ]
+  },
+  {
+    "hash": "93ba10d2c872aa72",
+    "canonical": "CS0010156",
+    "duplicates": [
+      "CS0010213"
+    ],
+    "customers": [
+      "CUST-001",
+      "CUST-006"
+    ]
+  },
+  {
+    "hash": "7e879c43e75d9600",
+    "canonical": "CS0010732",
+    "duplicates": [
+      "CS0010803"
+    ],
+    "customers": [
+      "CUST-003",
+      "CUST-006"
+    ]
+  },
+  {
+    "hash": "58debcd3b4a67751",
+    "canonical": "CS0010743",
+    "duplicates": [
+      "CS0010886"
+    ],
+    "customers": [
+      "CUST-002",
+      "CUST-003"
+    ]
+  },
+  {
+    "hash": "b45255df25eb7070",
+    "canonical": "CS0010784",
+    "duplicates": [
+      "CS0010869"
+    ],
+    "customers": [
+      "CUST-002",
+      "CUST-006"
+    ]
+  },
+  {
+    "hash": "f0aa0416efc5f90c",
+    "canonical": "CS0010848",
+    "duplicates": [
+      "CS0011182"
+    ],
+    "customers": [
+      "CUST-001",
+      "CUST-004"
+    ]
+  },
+  {
+    "hash": "b448ff0503f73947",
+    "canonical": "CS0010996",
+    "duplicates": [
+      "CS0011435"
+    ],
+    "customers": [
+      "CUST-001",
+      "CUST-003"
+    ]
+  },
+  {
+    "hash": "cc17d226cbab8fb4",
+    "canonical": "CS0011018",
+    "duplicates": [
+      "CS0011022"
+    ],
+    "customers": [
+      "CUST-001",
+      "CUST-004"
+    ]
+  },
+  {
+    "hash": "4e1d4416e325cf9f",
+    "canonical": "CS0011055",
+    "duplicates": [
+      "CS0011164"
+    ],
+    "customers": [
+      "CUST-003",
+      "CUST-006"
+    ]
+  },
+  {
+    "hash": "c06333ffbc0ca995",
+    "canonical": "CS0011105",
+    "duplicates": [
+      "CS0011512"
+    ],
+    "customers": [
+      "CUST-003",
+      "CUST-004"
+    ]
+  },
+  {
+    "hash": "d6d4c4b6b87422a7",
+    "canonical": "CS0011185",
+    "duplicates": [
+      "CS0011383"
+    ],
+    "customers": [
+      "CUST-003",
+      "CUST-005"
+    ]
+  },
+  {
+    "hash": "514cb6317f5c0cc2",
+    "canonical": "CS0011235",
+    "duplicates": [
+      "CS0011427"
+    ],
+    "customers": [
+      "CUST-003",
+      "CUST-004"
+    ]
+  },
+  {
+    "hash": "89e82d463d1e9797",
+    "canonical": "CS0011358",
+    "duplicates": [
+      "CS0011611"
+    ],
+    "customers": [
+      "CUST-001",
+      "CUST-002"
+    ]
+  },
+  {
+    "hash": "97760e06b213a853",
+    "canonical": "CS0011448",
+    "duplicates": [
+      "CS0011545"
+    ],
+    "customers": [
+      "CUST-001",
+      "CUST-006"
+    ]
+  },
+  {
+    "hash": "cb46e9fe1d430826",
+    "canonical": "CS0011532",
+    "duplicates": [
+      "CS0011549",
+      "CS0011757"
+    ],
+    "customers": [
+      "CUST-002",
+      "CUST-003",
+      "CUST-004"
+    ]
+  },
+  {
+    "hash": "d3dd01bf56895612",
+    "canonical": "CS0011654",
+    "duplicates": [
+      "CS0011991"
+    ],
+    "customers": [
+      "CUST-005",
+      "CUST-006"
+    ]
+  }
+]

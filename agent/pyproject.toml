@@ -1,0 +1,39 @@
+[project]
+name = "agent"
+version = "0.1.0"
+description = "Case Intelligence agent (Deep Agents + AG-UI)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "langchain-core==1.8.5",
+    "ag-ui-protocol==1.0.0",
+    "ag-ui-langgraph[fastapi]==0.1.0",
+    "copilotkit==0.1.97",
+    "deepagents==0.7.44",
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "langchain==1.5.2",
+    "langchain-anthropic>=1.7.13",
+    "langchain-mcp-adapters==0.3.2",
+    "langchain-openai==1.8.5",
+    "langgraph==1.2.25",
+    "langgraph-checkpoint-postgres==3.2.1",
+    "psycopg[binary,pool]>=3.3.9",
+    "pyjwt>=2.15.1",
+    "python-dotenv>=1.2.4",
+    "uvicorn>=0.55.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["..", "."]
+asyncio_default_fixture_loop_scope = "function"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]

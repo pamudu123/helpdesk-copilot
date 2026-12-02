@@ -1,0 +1,31 @@
+[project]
+name = "sources"
+version = "0.1.0"
+description = "Mock MCP servers (ServiceNow, Jira, SharePoint, history) for the Case Intelligence MVP"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastmcp>=4.2.6",
+    "openai>=3.62.0",
+    "psycopg[binary,pool]>=3.3.9",
+    "pyjwt>=2.15.1",
+    "python-dotenv>=1.2.4",
+    "starlette>=1.10.0",
+    "uvicorn>=0.55.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.1,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]

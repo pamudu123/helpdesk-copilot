@@ -1,0 +1,16 @@
+[project]
+name = "case-intel-data"
+version = "0.1.0"
+description = "Deterministic synthetic data generator, seeder and ground truth for the Case Intelligence MVP"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "psycopg[binary]>=3.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false

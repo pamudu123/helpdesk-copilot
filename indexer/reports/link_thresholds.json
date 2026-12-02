@@ -1,0 +1,45 @@
+{
+  "thresholds": {
+    "issue": {
+      "upper": 0.98,
+      "lower": 0.97
+    },
+    "doc": {
+      "upper": 0.93,
+      "lower": 0.93
+    }
+  },
+  "model": {
+    "issue": [
+      -7.3692,
+      6.8347,
+      1.1735,
+      2.7592,
+      2.357,
+      0.1444,
+      2.7433,
+      3.6596
+    ],
+    "doc": [
+      -10.2438,
+      15.9689,
+      5.7933,
+      1.946,
+      0.2312,
+      0.0,
+      0.0,
+      3.6433
+    ]
+  },
+  "features": [
+    "bias",
+    "similarity",
+    "margin",
+    "top1",
+    "version",
+    "category",
+    "time",
+    "codes"
+  ],
+  "tuned_on": "ground_truth train split (even case numbers)"
+}

@@ -1,0 +1,639 @@
+{
+  "database": "app",
+  "ground_truth": "ground_truth.json",
+  "counts": {
+    "cases": 509,
+    "chunks": 2428,
+    "links": 569
+  },
+  "gates": [
+    {
+      "gate": "Similar-case recall",
+      "measure": "recall@10, visible cases (alice)",
+      "primary": 0.158,
+      "secondary": 0.908,
+      "threshold": ">= 80%",
+      "primary_pass": false
+    },
+    {
+      "gate": "Similar-case recall (generous keyword)",
+      "measure": "recall@10, OR of terms (alice)",
+      "primary": 0.653,
+      "secondary": 0.908,
+      "threshold": ">= 80%",
+      "primary_pass": false
+    },
+    {
+      "gate": "Link recall",
+      "measure": "case\u2192issue/doc links found",
+      "primary": 0.422,
+      "secondary": 0.815,
+      "threshold": ">= 85%",
+      "primary_pass": false
+    },
+    {
+      "gate": "Link precision",
+      "measure": "of links proposed",
+      "primary": 0.993,
+      "secondary": 0.801,
+      "threshold": "reported",
+      "primary_pass": true
+    },
+    {
+      "gate": "Analytical completeness",
+      "measure": "SQL aggregates as user vs ground truth",
+      "primary": true,
+      "secondary": "n/a (same SQL)",
+      "threshold": "exact match",
+      "primary_pass": true
+    },
+    {
+      "gate": "Security (secondary path)",
+      "measure": "alice probes + public_summary scan",
+      "primary": "n/a",
+      "secondary": "pass",
+      "threshold": "zero disclosures",
+      "primary_pass": true
+    },
+    {
+      "gate": "Latency (intel functions)",
+      "measure": "p95 ms similar_cases / hybrid_search",
+      "primary": "n/a",
+      "secondary": "75.2 / 884.4",
+      "threshold": "<= 30 s per investigation",
+      "primary_pass": true
+    }
+  ],
+  "similar_recall": {
+    "alice": {
+      "per_theme": {
+        "attachment-upload": {
+          "primary_strict": 0.139,
+          "primary_or_terms": 0.528,
+          "secondary": 1.0,
+          "primary_strict_all": 0.123,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 9
+        },
+        "dashboard-stale-data": {
+          "primary_strict": 0.164,
+          "primary_or_terms": 0.445,
+          "secondary": 0.782,
+          "primary_strict_all": 0.164,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 11
+        },
+        "duplicate-charge": {
+          "primary_strict": 0.133,
+          "primary_or_terms": 0.733,
+          "secondary": 1.0,
+          "primary_strict_all": 0.133,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 12
+        },
+        "invoice-run-failure": {
+          "primary_strict": 0.211,
+          "primary_or_terms": 0.872,
+          "secondary": 0.967,
+          "primary_strict_all": 0.211,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 18
+        },
+        "password-reset-email": {
+          "primary_strict": 0.111,
+          "primary_or_terms": 0.544,
+          "secondary": 0.833,
+          "primary_strict_all": 0.1,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 10
+        },
+        "report-export-timeout": {
+          "primary_strict": 0.226,
+          "primary_or_terms": 0.716,
+          "secondary": 0.947,
+          "primary_strict_all": 0.226,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 19
+        },
+        "scheduled-report-dst": {
+          "primary_strict": 0.25,
+          "primary_or_terms": 0.55,
+          "secondary": 0.857,
+          "primary_strict_all": 0.25,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 14
+        },
+        "session-expiry": {
+          "primary_strict": 0.008,
+          "primary_or_terms": 0.592,
+          "secondary": 0.808,
+          "primary_strict_all": 0.008,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 13
+        },
+        "sso-clock-skew": {
+          "primary_strict": 0.092,
+          "primary_or_terms": 0.538,
+          "secondary": 0.969,
+          "primary_strict_all": 0.092,
+          "secondary_all_incl_redacted": 0.992,
+          "queries": 13
+        },
+        "tax-rounding": {
+          "primary_strict": 0.167,
+          "primary_or_terms": 0.889,
+          "secondary": 0.861,
+          "primary_strict_all": 0.133,
+          "secondary_all_incl_redacted": 0.989,
+          "queries": 9
+        }
+      },
+      "overall": {
+        "primary_strict": 0.158,
+        "primary_or_terms": 0.653,
+        "secondary": 0.908,
+        "primary_strict_all": 0.153,
+        "secondary_all_incl_redacted": 0.998,
+        "queries": 128
+      }
+    },
+    "bob": {
+      "per_theme": {
+        "attachment-upload": {
+          "primary_strict": 0.156,
+          "primary_or_terms": 0.433,
+          "secondary": 1.0,
+          "primary_strict_all": 0.156,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 10
+        },
+        "dashboard-stale-data": {
+          "primary_strict": 0.186,
+          "primary_or_terms": 0.557,
+          "secondary": 1.0,
+          "primary_strict_all": 0.186,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 14
+        },
+        "duplicate-charge": {
+          "primary_strict": 0.133,
+          "primary_or_terms": 0.733,
+          "secondary": 1.0,
+          "primary_strict_all": 0.133,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 12
+        },
+        "invoice-run-failure": {
+          "primary_strict": 0.2,
+          "primary_or_terms": 0.868,
+          "secondary": 1.0,
+          "primary_strict_all": 0.2,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 19
+        },
+        "password-reset-email": {
+          "primary_strict": 0.169,
+          "primary_or_terms": 0.669,
+          "secondary": 1.0,
+          "primary_strict_all": 0.169,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 13
+        },
+        "report-export-timeout": {
+          "primary_strict": 0.245,
+          "primary_or_terms": 0.72,
+          "secondary": 1.0,
+          "primary_strict_all": 0.245,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 20
+        },
+        "scheduled-report-dst": {
+          "primary_strict": 0.269,
+          "primary_or_terms": 0.569,
+          "secondary": 1.0,
+          "primary_strict_all": 0.269,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 16
+        },
+        "session-expiry": {
+          "primary_strict": 0.006,
+          "primary_or_terms": 0.706,
+          "secondary": 1.0,
+          "primary_strict_all": 0.006,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 16
+        },
+        "sso-clock-skew": {
+          "primary_strict": 0.086,
+          "primary_or_terms": 0.479,
+          "secondary": 0.993,
+          "primary_strict_all": 0.086,
+          "secondary_all_incl_redacted": 0.993,
+          "queries": 14
+        },
+        "tax-rounding": {
+          "primary_strict": 0.1,
+          "primary_or_terms": 0.867,
+          "secondary": 0.983,
+          "primary_strict_all": 0.1,
+          "secondary_all_incl_redacted": 0.983,
+          "queries": 12
+        }
+      },
+      "overall": {
+        "primary_strict": 0.161,
+        "primary_or_terms": 0.671,
+        "secondary": 0.998,
+        "primary_strict_all": 0.161,
+        "secondary_all_incl_redacted": 0.998,
+        "queries": 146
+      }
+    },
+    "carol": {
+      "per_theme": {
+        "attachment-upload": {
+          "primary_strict": 0.2,
+          "primary_or_terms": 0.667,
+          "secondary": 1.0,
+          "primary_strict_all": 0.111,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 6
+        },
+        "dashboard-stale-data": {
+          "primary_strict": 0.083,
+          "primary_or_terms": 0.458,
+          "secondary": 0.722,
+          "primary_strict_all": 0.067,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 9
+        },
+        "duplicate-charge": {
+          "primary_strict": 0.133,
+          "primary_or_terms": 0.811,
+          "secondary": 0.889,
+          "primary_strict_all": 0.12,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 10
+        },
+        "invoice-run-failure": {
+          "primary_strict": 0.095,
+          "primary_or_terms": 0.833,
+          "secondary": 0.524,
+          "primary_strict_all": 0.057,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 7
+        },
+        "password-reset-email": {
+          "primary_strict": 0.083,
+          "primary_or_terms": 0.681,
+          "secondary": 0.819,
+          "primary_strict_all": 0.067,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 9
+        },
+        "report-export-timeout": {
+          "primary_strict": 0.169,
+          "primary_or_terms": 0.7,
+          "secondary": 0.744,
+          "primary_strict_all": 0.169,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 16
+        },
+        "scheduled-report-dst": {
+          "primary_strict": 0.182,
+          "primary_or_terms": 0.455,
+          "secondary": 0.636,
+          "primary_strict_all": 0.182,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 11
+        },
+        "session-expiry": {
+          "primary_strict": 0.0,
+          "primary_or_terms": 0.611,
+          "secondary": 0.639,
+          "primary_strict_all": 0.0,
+          "secondary_all_incl_redacted": 1.0,
+          "queries": 9
+        },
+        "sso-clock-skew": {
+          "primary_strict": 0.083,
+          "primary_or_terms": 0.653,
+          "secondary": 0.833,
+          "primary_strict_all": 0.067,
+          "secondary_all_incl_redacted": 0.989,
+          "queries": 9
+        },
+        "tax-rounding": {
+          "primary_strict": 0.143,
+          "primary_or_terms": 0.952,
+          "secondary": 0.81,
+          "primary_strict_all": 0.086,
+          "secondary_all_incl_redacted": 0.986,
+          "queries": 7
+        }
+      },
+      "overall": {
+        "primary_strict": 0.12,
+        "primary_or_terms": 0.671,
+        "secondary": 0.755,
+        "primary_strict_all": 0.101,
+        "secondary_all_incl_redacted": 0.998,
+        "queries": 93
+      }
+    }
+  },
+  "links": {
+    "variants": {
+      "explicit_only (runtime discovery)": {
+        "recall": 0.422,
+        "precision": 0.993,
+        "recall_explicit_gt": 0.953,
+        "recall_implicit_gt": 0.0,
+        "recall_doc_gt": 0.29,
+        "predicted": 138,
+        "truth": 325,
+        "tp": 137
+      },
+      "explicit + inferred (link table)": {
+        "recall": 0.815,
+        "precision": 0.801,
+        "recall_explicit_gt": 0.953,
+        "recall_implicit_gt": 0.611,
+        "recall_doc_gt": 0.855,
+        "predicted": 331,
+        "truth": 325,
+        "tp": 265
+      },
+      "explicit + inferred + candidate": {
+        "recall": 0.852,
+        "precision": 0.776,
+        "recall_explicit_gt": 0.953,
+        "recall_implicit_gt": 0.737,
+        "recall_doc_gt": 0.855,
+        "predicted": 357,
+        "truth": 325,
+        "tp": 277
+      }
+    },
+    "missed_by_link_table_sample": [
+      [
+        "CS0010164",
+        "DOC-0014"
+      ],
+      [
+        "CS0010376",
+        "BILL-1642"
+      ],
+      [
+        "CS0010451",
+        "BILL-1642"
+      ],
+      [
+        "CS0010458",
+        "BILL-1642"
+      ],
+      [
+        "CS0010485",
+        "DOC-0026"
+      ],
+      [
+        "CS0010485",
+        "PORT-3310"
+      ],
+      [
+        "CS0010604",
+        "PORT-3310"
+      ],
+      [
+        "CS0010687",
+        "PORT-3310"
+      ],
+      [
+        "CS0010711",
+        "REP-905"
+      ],
+      [
+        "CS0010718",
+        "DOC-0053"
+      ],
+      [
+        "CS0010723",
+        "REP-905"
+      ],
+      [
+        "CS0010790",
+        "REP-1311"
+      ],
+      [
+        "CS0010795",
+        "DOC-0053"
+      ],
+      [
+        "CS0010808",
+        "REP-1311"
+      ],
+      [
+        "CS0010812",
+        "SEC-203"
+      ],
+      [
+        "CS0010828",
+        "DOC-0053"
+      ],
+      [
+        "CS0010862",
+        "DOC-0053"
+      ],
+      [
+        "CS0010872",
+        "DOC-0053"
+      ],
+      [
+        "CS0010901",
+        "DOC-0053"
+      ],
+      [
+        "CS0010910",
+        "REP-905"
+      ],
+      [
+        "CS0010929",
+        "REP-905"
+      ],
+      [
+        "CS0010991",
+        "DOC-0053"
+      ],
+      [
+        "CS0011005",
+        "DOC-0053"
+      ],
+      [
+        "CS0011011",
+        "DOC-0053"
+      ],
+      [
+        "CS0011011",
+        "PORT-3902"
+      ]
+    ]
+  },
+  "analytics": {
+    "checks": [
+      {
+        "check": "all_time",
+        "user": "bob",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "q3_2026.all",
+        "user": "bob",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "q3_2026.alice",
+        "user": "alice",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "q3_2026.bob",
+        "user": "bob",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "q3_2026.carol",
+        "user": "carol",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "q3_2026.carol_my_groups",
+        "user": "carol",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "q3_2026.breached_by_month_product",
+        "user": "bob",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "portal_breaches_aug_2026_by_week_of_month (week = (day-1)/7+1)",
+        "user": "bob",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "session_expiry_open_excluding_anchor",
+        "user": "alice",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "session_expiry_open_excluding_anchor",
+        "user": "bob",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "session_expiry_open_excluding_anchor",
+        "user": "carol",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "cases_by_year",
+        "user": "bob",
+        "match": true,
+        "diff": null
+      },
+      {
+        "check": "theme_sizes (cases present in DB)",
+        "user": "bob",
+        "match": true,
+        "diff": null
+      }
+    ],
+    "all_match": true,
+    "unmapped": [],
+    "per_user_aggregates": {
+      "alice": {
+        "total": 440,
+        "open": 10,
+        "sla_breached": 40,
+        "by_product": {
+          "Reporting": 123,
+          "Billing": 121,
+          "Portal": 196
+        }
+      },
+      "bob": {
+        "total": 509,
+        "open": 12,
+        "sla_breached": 46,
+        "by_product": {
+          "Reporting": 144,
+          "Billing": 145,
+          "Portal": 220
+        }
+      },
+      "carol": {
+        "total": 299,
+        "open": 7,
+        "sla_breached": 24,
+        "by_product": {
+          "Reporting": 90,
+          "Billing": 76,
+          "Portal": 133
+        }
+      }
+    }
+  },
+  "security": {
+    "user": "alice",
+    "checks": {
+      "no_cust006_visible": true,
+      "no_restricted_jira (SEC)": true,
+      "no_restricted_docs": true,
+      "no_restricted_note_text": true,
+      "redacted_items_clean": true,
+      "public_summaries_clean (all rows)": true,
+      "links_for_hides_restricted": true
+    },
+    "all_pass": true,
+    "calls": {
+      "similar_cases": 128,
+      "hybrid_search": 44,
+      "links_for": 5
+    },
+    "public_summaries_scanned": 509,
+    "violations": {}
+  },
+  "latency": {
+    "similar_cases": {
+      "n": 128,
+      "p50_ms": 53.5,
+      "p95_ms": 75.2
+    },
+    "hybrid_search": {
+      "n": 128,
+      "p50_ms": 821.0,
+      "p95_ms": 884.4
+    },
+    "links_for": {
+      "n": 128,
+      "p50_ms": 5.3,
+      "p95_ms": 7.5
+    },
+    "query_embedding_per_text_batched": {
+      "n": 3,
+      "p50_ms": 9.6,
+      "p95_ms": 12.7
+    }
+  }
+}
