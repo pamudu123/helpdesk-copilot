@@ -365,7 +365,7 @@ class CaseIntelMiddleware(AgentMiddleware):
                     changed = True
                     progress.append({"label": "Citations checked", "status": "done"})
                 elif call.get("name") == RENDER_UI:
-                    checked, removed = check_render_ui(call.get("args") or {}, evidence)
+                    checked, removed = check_render_ui(call.get("args") or {}, evidence, state.get("excluded_causes") or [])
                     if removed and stats is not None:
                         stats.citations_removed += len(removed)
                     new_calls.append({**call, "args": checked})

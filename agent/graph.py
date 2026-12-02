@@ -13,6 +13,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool
 
 from .config import SKILLS_DIR, Settings
+from .exclusions import ExclusionMiddleware
 from .mcp_tools import server_of
 from .middleware import CaseIntelMiddleware, EvidenceMiddleware, SubagentMiddleware
 from .prompts import DATA_ANALYST_PROMPT, RESEARCHER_PROMPT, SUPERVISOR_PROMPT
@@ -101,6 +102,8 @@ def build_agent(
         # quick/deep routing: replaces prompt, model and tools for quick turns (router.py)
         RouterMiddleware(fast_model, enabled=settings.quick_path, max_quick_calls=settings.quick_max_model_calls),
         CaseIntelMiddleware(settings.secondary_path),
+        # causes the user ruled out ("not PORT-4821, what else?"), private state (exclusions.py)
+        ExclusionMiddleware(),
         EvidenceMiddleware(settings.secondary_path),
         ToolCallLimitMiddleware(run_limit=settings.main_tool_call_limit, exit_behavior="continue"),
         ModelCallLimitMiddleware(run_limit=settings.model_call_limit, exit_behavior="end"),

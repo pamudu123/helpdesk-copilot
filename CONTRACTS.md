@@ -156,7 +156,7 @@ REST endpoints on the same server (same bearer token):
 - `GET /health` (no auth).
 - Requires `Authorization: Bearer <jwt>`.
 - Connects to the four MCP servers with the user's token. The `history` server's tools are only offered when `SECONDARY_PATH=on` **and** state `use_history` is not `false`.
-- Skills live in `agent/skills/<name>/SKILL.md`: `case-investigation`, `topic-search`, `similar-cases`, `escalation-summary`, `sla-analysis`.
+- Skills live in `agent/skills/<name>/SKILL.md`: `case-investigation`, `topic-search`, `similar-cases`, `escalation-summary`, `sla-analysis`, `compare-cases`.
 - Every final answer goes through the citation check: each `[n]` must refer to an evidence item retrieved in this thread and accessible to the user; otherwise the citation is removed and a gap is recorded.
 
 ### Shared state (agent ⇄ UI via AG-UI)
@@ -276,10 +276,11 @@ Decision (user, 2 Dec 2026): every answer is rendered as **A2UI** through Copilo
 | `IssueCard` | `issue_key, title, status, fix_version?, release_date?, link: "verified"\|"inferred"\|"candidate"\|"none", link_id?, cites[]` |
 | `DocumentCard` | `id, title, applies_to?, note?, cites[]` |
 | `SimilarCases` | `items: {id?, summary, resolution?, redacted, similarity?, cites[]}[]` |
-| `Hypothesis` | `statement, support: string[], against: string[], cites[]` |
+| `Hypothesis` | `statement, support: string[], against: string[], ruled_out?: string[], cites[]` (`ruled_out`: causes the user excluded in this thread, shown struck through) |
 | `NextSteps` | `items: {action, cites[]}[]` |
 | `Gaps` | `items: string[]` (present in every answer that shows records or numbers; `[]` renders "No gaps"; greetings and scope forms have none) |
-| `DraftNote` | `audience, text` (editable, copy only; never sent) |
+| `DraftNote` | `audience, text, kind?: "customer_update"\|"l3_escalation"\|"internal_note", tone?: "formal"\|"friendly"\|"brief", case_number?` (editable, Copy button, tone chips send "Rewrite the draft … more briefly" as the next user message; never sent) |
+| `CaseCompare` | `left, right: {number, unavailable?, product?, version?, priority?, state?, symptoms?: string[], linked_issues?: string[], resolution?, cites?[]}, shared: string[], different: string[]` |
 
 Standard components the agent should use: `Card`, `Column`, `Row`, `Title`, `Text`, `Markdown`, `Badge`, `Table`, `Chart`, `Divider`, `Form`, `Select`, `Button`, `FollowUp`.
 
@@ -294,8 +295,10 @@ Standard components the agent should use: `Card`, `Column`, `Row`, `Title`, `Tex
 | Follow-up about one record ("when does that fix ship?") | One focused card (e.g. `IssueCard`) + short `Text` + `Gaps` + `FollowUp` |
 | Topic / how-to | `Markdown` steps with `[n]`, `DocumentCard`(s), optional `IssueCard`s, `Gaps`, `FollowUp` |
 | Analytics | `Title` with the headline number, `Chart` + `Table` (filters, period, denominator in a `Text`), `Gaps`, `FollowUp` |
-| Similar / compare | `SimilarCases` or a `Table`, `Gaps`, `FollowUp` |
-| Draft / escalation | `DraftNote`, `Gaps`, `FollowUp` |
+| Similar | `SimilarCases` or a `Table`, `Gaps`, `FollowUp` |
+| Compare two cases (`compare-cases` skill) | optional `Text` assessment, `CaseCompare`, `Gaps`, `FollowUp`; a case not found / not accessible is `{number, unavailable: true}` only |
+| Cause ruled out ("not PORT-4821, what else?") | `Text`, `Hypothesis`(es) for other causes with `ruled_out`, `NextSteps`, `Gaps`, `FollowUp` |
+| Draft / escalation | `DraftNote` (kind, tone, case_number), `Gaps`, `FollowUp`. Customer-facing drafts: no internal work notes, no other customers or their cases, no Jira internals beyond "a fix is planned in version X", no unconfirmed hypothesis stated as fact |
 | Scope needed (analytics) | `Form` with `Select` fields + submit `Button` whose event goes to the agent (event with parameters → user message). Replaces `ask_scope` |
 
 - **Follow-ups**: every answer ends with a `FollowUp` component holding 2–4 short, specific next questions grounded in what was found (e.g. "Draft L3 summary for CS0012345", "Show other open cases with this error", "Has PORT-4821's fix date changed?"). Never suggest something the user cannot access or a question the agent cannot answer with its tools.
@@ -321,4 +324,14 @@ Before a `render_ui` call reaches the UI it is **held and checked** like `show_a
 - every `cites` entry and every inline `[n]` in any string must be in the thread's evidence register; invalid ones are removed and a line is added to the `Gaps` component (a `Gaps` component is added if missing — on a text-only surface such as a greeting, only when something was removed);
 - `SimilarCases` items with `redacted: true` lose any `id`;
 - `IssueCard.link_id` must be a link id present in the register; otherwise it is removed;
-- record URLs/links in components must be relative `/records/...`.
+- record URLs/links in components must be relative `/records/...`;
+- `CaseCompare`: each side must be a ServiceNow case in the register; any other side (redacted, denied, never read) becomes `{number, unavailable: true}` (shown as "not found or you do not have access"), `shared`/`different` are emptied, and a Gaps line is added; `linked_issues` keys not in the register are removed;
+- customer-facing `DraftNote` (`kind: customer_update`, or audience mentions customer): other case numbers in `text` are replaced by "another case" and a Gaps line is added; internal Jira keys in it get a Gaps warning;
+- `Hypothesis.ruled_out` always lists the thread's ruled-out causes (added to the first Hypothesis when missing).
+
+### Ruled-out causes (agent state)
+
+`excluded_causes: string[]` is private thread state (never in input or output, never streamed). `agent/exclusions.py` records
+causes from the user's message ("not PORT-4821, what else?", "rule out DOC-0042", "not the load balancer, what else?") and the
+model can add one with the `rule_out_cause` tool. Every later model call of the thread gets a "Ruled out by the user" note;
+the router sends compare / rule-out / rewrite turns to the deep path.

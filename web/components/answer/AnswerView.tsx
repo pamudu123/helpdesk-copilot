@@ -159,6 +159,20 @@ export function Hypotheses({ items }: { items: NonNullable<Answer["hypotheses"]>
                   )}
                 </div>
               </div>
+              {(h.ruled_out?.length ?? 0) > 0 && (
+                <div className="mt-1" data-testid="ruled-out">
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">Ruled out</p>
+                  <ul className="pl-4 text-xs text-slate-500">
+                    {h.ruled_out!.map((x, j) => (
+                      <li key={j}>
+                        <s>
+                          <CitedText text={x} />
+                        </s>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </li>
           ))}
         </ul>
