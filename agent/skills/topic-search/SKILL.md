@@ -27,7 +27,7 @@ Use for questions that name a topic, symptom, feature or error rather than one r
    - one `DocumentCard` per useful document (doc_id, title, applies_to = version scope, note = section/steps, cites);
    - optional `IssueCard`s for related Jira issues (status, fix_version, link "inferred" unless a case references the key);
    - optional `SimilarCases` for resolved cases and their resolution (other customers redacted, no id);
-   - `Gaps` (failed sources, truncated results, "guidance found only for 8.x"…);
+   - `Gaps` (failed sources, truncated results, "guidance found only for 8.x"…; [] when nothing is missing — never "no matching records were found" or a generic keyword-search disclaimer);
    - `FollowUp` with 2–4 grounded next questions.
    Fallback when `render_ui` is absent: `show_answer` with kind `topic` and the same content (`gaps` always present).
 

@@ -90,6 +90,19 @@ def test_missing_gaps_with_nothing_removed_gets_empty_gaps():
     assert c["gaps"]["items"] == [] and c["root"]["children"] == ["summary", "gaps"]
 
 
+def test_boilerplate_gap_lines_are_dropped():
+    # generic disclaimers / restating "no results" are not gaps; real limits are kept
+    gaps = {**GAPS, "items": [
+        "Keyword searches can miss records described with different wording; no matching records were found in the sources searched.",
+        "Keyword searches can miss differently worded records; the searches above returned no matching records.",
+        "No Jira search was run; [topic] is still a placeholder.",
+        "No matching records were found.",
+        "SharePoint did not respond (status down).",
+    ]}
+    checked, _ = check_render_ui(surface(SUMMARY, gaps, FOLLOW), EVIDENCE)
+    assert comps(checked)["gaps"]["items"] == ["SharePoint did not respond (status down)."]
+
+
 def test_text_only_surface_gets_no_gaps():
     # a greeting: no records or numbers shown, nothing removed -> no "No gaps" card
     hello = {"id": "t", "component": "Text", "text": "Hi! Ask about a case."}

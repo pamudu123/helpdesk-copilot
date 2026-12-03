@@ -232,24 +232,22 @@ export function TableCard({ table }: { table: NonNullable<Answer["table"]> }) {
   );
 }
 
+/** Shown only when something is actually missing; an empty list renders nothing. */
 export function GapsCard({ gaps }: { gaps: string[] }) {
-  const none = gaps.length === 0;
+  const items = gaps.filter((g) => typeof g === "string" && g.trim() !== "");
+  if (items.length === 0) return null;
   return (
-    <Card title="Gaps" testId="card-gaps" tone={none ? "muted" : "warn"}>
-      {none ? (
-        <p className="text-sm text-slate-600">No gaps — all sources consulted answered.</p>
-      ) : (
-        <ul className="list-disc space-y-0.5 pl-5">
-          {gaps.map((g, i) => <li key={i}><CitedText text={g} /></li>)}
-        </ul>
-      )}
+    <Card title="Gaps" testId="card-gaps" tone="warn">
+      <ul className="list-disc space-y-0.5 pl-5">
+        {items.map((g, i) => <li key={i}><CitedText text={g} /></li>)}
+      </ul>
     </Card>
   );
 }
 
 /**
  * Renders an Answer in the TSD §4.2 order. For case answers, sections the agent sent as
- * empty arrays render an explicit "none" message; absent sections are skipped. Gaps always show.
+ * empty arrays render an explicit "none" message; absent sections are skipped. Gaps show only when non-empty.
  */
 export function AnswerView({ answer }: { answer: Answer }) {
   const a = answer;

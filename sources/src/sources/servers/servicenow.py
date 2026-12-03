@@ -12,6 +12,7 @@ from .. import sla
 from ..db import one, rows
 from ..evidence import (bad_request, clamp, decode_cursor, envelope, evidence, excerpt, jsonable,
                         norm, norm_id, not_found, page, parse_ts)
+from ..fts import pick_query
 from ..runtime import guard, run_tool
 
 SERVER = "servicenow"
@@ -220,7 +221,12 @@ async def search_cases(
 
     def body(conn: Connection) -> dict[str, Any]:
         filt = (" and " + " and ".join(where)) if where else ""
+        relaxed = None
         if q:
+            exists = (f"select 1 from servicenow.case c where ({CASE_TSV} @@ websearch_to_tsquery('english', %(q)s) "
+                      "or exists (select 1 from servicenow.journal j where j.case_number = c.number "
+                      f"and to_tsvector('english', j.body) @@ websearch_to_tsquery('english', %(q)s))) {filt} limit 1")
+            params["q"], relaxed = pick_query(conn, q, exists, params)
             sql = f"""
             with tq as (select websearch_to_tsquery('english', %(q)s) as q),
             case_hits as (select c.number from servicenow.case c, tq where {CASE_TSV} @@ tq.q),
@@ -259,10 +265,9 @@ async def search_cases(
         for r in rs:
             matched = [n for n, f in (("case", r["in_case"]), ("journal", r["in_journal"])) if f]
             items.append(case_evidence(r, extra={"matched_in": matched}))
-        note = None
+        note = relaxed
         if q and total == 0:
-            note = ("No keyword matches. Keyword search misses differently worded cases; "
-                    "try synonyms or broader terms.")
+            note = "No keyword matches, also with the words unquoted or any one of them; try synonyms."
         return envelope(items, total, nxt, note)
 
     return await run_tool(SERVER, "search_cases", body)

@@ -48,7 +48,6 @@ describe("AnswerView (CS0012345 fixture, TSD 4.3)", () => {
       "card-table",
       "card-chart",
       "card-draft",
-      "card-gaps",
     ]);
   });
 
@@ -132,9 +131,9 @@ describe("AnswerView (CS0012345 fixture, TSD 4.3)", () => {
     expect(within(card).getByText("8.0%")).toBeTruthy();
   });
 
-  it("gaps section is always present", () => {
+  it("gaps section is hidden when nothing is missing", () => {
     renderAnswer();
-    expect(within(screen.getByTestId("card-gaps")).getByText(/No gaps/)).toBeTruthy();
+    expect(screen.queryByTestId("card-gaps")).toBeNull();
   });
 
   it("denied/down answer keeps empty sections visible and lists gaps", () => {

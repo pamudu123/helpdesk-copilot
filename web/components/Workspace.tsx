@@ -28,11 +28,13 @@ import { EvidenceProvider } from "./citations";
 import { ScopeForm } from "./ScopeForm";
 import { SidePanel } from "./SidePanel";
 
+/** Demo-ready: each returns records or charts from the seeded data (see docs/Demo_Questions.md). */
 export const EXAMPLE_QUESTIONS = [
   "CS0012345",
-  "How do we troubleshoot SSO timeouts on Portal 8?",
-  "What breached SLA last quarter?",
-  "CS0013001",
+  "How do we troubleshoot SAML login failures on Portal?",
+  "How many cases breached SLA in Q3 2026, by product?",
+  "Find resolved cases similar to CS0012345",
+  "Is the session expiry problem increasing? Show the monthly trend",
 ];
 
 type RunError = { message: string; code: string } | null;

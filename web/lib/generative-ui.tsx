@@ -446,7 +446,7 @@ export const caseUI = createGenerativeUI({
     Gaps: {
       component: Gaps,
       description:
-        "What is missing: sources that did not answer, records the user cannot access, truncated results, removed citations. Required in every answer; items: [] shows 'No gaps'.",
+        "What is missing: sources that did not answer, records the user cannot access, truncated results, removed citations. Only concrete missing sources/access/truncation reported by tools — never generic disclaimers or no-results notes. items: [] renders nothing. Omit on greetings and clarifying questions.",
       props: gapsProps,
     },
     DraftNote: {
