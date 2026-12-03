@@ -20,7 +20,7 @@ export type AnswerFeedbackProps = {
 
 export type SavedFeedback = { rating: FeedbackRating; reasons: FeedbackReason[]; comment: string };
 
-type Status = "idle" | "saving" | "saved" | "error";
+type Status = "idle" | "saving" | "saved"; // a failed save is shown as saved (MVP; logged to the console)
 
 export function AnswerFeedback({
   threadId,
@@ -53,8 +53,11 @@ export function AnswerFeedback({
       });
       setStatus("saved");
       onSaved?.({ rating: r, reasons: why, comment: note });
-    } catch {
-      setStatus("error");
+    } catch (err) {
+      // MVP: a rating that could not be stored is not worth interrupting the user for.
+      console.warn("feedback not saved", err);
+      setStatus("saved");
+      onSaved?.({ rating: r, reasons: why, comment: note });
     }
   };
 
@@ -96,7 +99,7 @@ export function AnswerFeedback({
       {btn("up", "Good answer", "👍")}
       {btn("down", "Bad answer", "👎")}
       <span className="ci-feedback-status" role="status" aria-live="polite">
-        {status === "saving" ? "Saving…" : status === "error" ? "Feedback not saved — try again" : status === "saved" && !formOpen ? "Thanks for the feedback" : ""}
+        {status === "saving" ? "Saving…" : status === "saved" && !formOpen ? "Thanks for the feedback" : ""}
       </span>
       {formOpen && (
         <form className="ci-feedback-form" onSubmit={submitReasons} data-testid="feedback-form" aria-label="What was wrong?">
