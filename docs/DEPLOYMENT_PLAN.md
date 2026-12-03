@@ -55,7 +55,7 @@ Secret values are entered by you (dashboard or `vercel env add`), never pasted i
 | `DATABASE_URL` | agent, sources | Transaction pooler URI (`:6543`). Until F7 is applied, `postgres`; after it, use per-service roles (see §5) |
 | `DB_POOLER` | agent, sources | `transaction` |
 | `OPENAI_API_KEY` | agent, sources | secret (`sources` embeds queries for hybrid search) |
-| `MODEL`, `MODEL_FAST` | agent | `openai:gpt-6.1-terra`, `openai:gpt-6-luna` |
+| `MODEL`, `REASONING_EFFORT_<CALL>` | agent | `openai:gpt-6-luna`; supervisor `high`, router `low`, others `medium` (see `agent/llm_calls.py`) |
 | `EMBED_MODEL` | sources | `text-embedding-3-small` |
 | `QUICK_PATH`, `QUICK_MAX_MODEL_CALLS`, `SECONDARY_PATH` | agent | `on`, `4`, `on` |
 | `COPILOTKIT_TELEMETRY_DISABLED` | web | `true` |
