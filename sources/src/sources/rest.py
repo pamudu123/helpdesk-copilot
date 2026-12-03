@@ -12,10 +12,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from . import analytics
 from .auth import User
 from .db import one, rows
 from . import sla, watches
-from .evidence import ISSUE_KEY_RE, SOURCES, error, iso, jsonable, record_url
+from .evidence import ISSUE_KEY_RE, SOURCES, ToolFailure, clamp, decode_cursor, error, iso, jsonable, record_url
 from .runtime import SERVERS, rt
 from .servers import jira as jira_srv
 from .servers import servicenow as sn_srv
@@ -353,6 +354,62 @@ async def admin_jira(request: Request) -> JSONResponse:
     return JSONResponse(res)
 
 
+async def analytics_cases(request: Request) -> JSONResponse:
+    """Drill-down from a chart click: the exact cases behind one chart category (CONTRACTS §8)."""
+    user = _user(request)
+    if rt().is_down("servicenow"):
+        return JSONResponse(error("source_unavailable", "servicenow is currently unavailable"), status_code=503)
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return JSONResponse(error("bad_request", "expected a JSON object {filters, limit?, cursor?, sort?}"), status_code=400)
+    try:
+        f = analytics.parse_filters(body.get("filters"))
+        analytics.apply_filters([], {}, f)
+        limit = clamp(body.get("limit") if isinstance(body.get("limit"), int) else None, 25, 1, 100)
+        offset = decode_cursor(body.get("cursor") if isinstance(body.get("cursor"), str) else None)
+        sort = body.get("sort") if body.get("sort") in analytics.SORTS else "opened_desc"
+    except ToolFailure as exc:
+        return JSONResponse(error(exc.code, exc.message), status_code=400)
+    try:
+        out = await anyio.to_thread.run_sync(
+            lambda: rt().db.as_user(user, lambda c: analytics.list_cases_query(c, f, limit, offset, sort)))
+    except ToolFailure as exc:
+        return JSONResponse(error(exc.code, exc.message), status_code=400)
+    except psycopg.errors.QueryCanceled:
+        return JSONResponse(error("source_unavailable", "query timed out; narrow the filters"), status_code=503)
+    except psycopg.OperationalError:
+        return JSONResponse(error("source_unavailable", "database unavailable"), status_code=503)
+    except psycopg.DataError:
+        return JSONResponse(error("bad_request", "invalid filter value"), status_code=400)
+    log.info("analytics_cases", extra={"fields": {"user": user.sub, "items": len(out["items"]), "total": out["total"]}})
+    return JSONResponse(jsonable(out))
+
+
+async def analytics_dashboard(request: Request) -> JSONResponse:
+    """Team-lead dashboard data, computed as the user. 403 for anyone who is not a team lead."""
+    user = _user(request)
+    try:
+        days = clamp(int(request.query_params.get("days", "90")), 90, 7, 730)
+    except ValueError:
+        return JSONResponse(error("bad_request", "days must be an integer"), status_code=400)
+    runtime = rt()
+    try:
+        out = await anyio.to_thread.run_sync(lambda: runtime.db.as_user(
+            user, lambda c: analytics.dashboard_query(c, days, not runtime.is_down("servicenow"),
+                                                      not runtime.is_down("history"))))
+    except analytics.Forbidden:
+        return JSONResponse(error("forbidden", "the dashboard is available to team leads"), status_code=403)
+    except psycopg.OperationalError:
+        return JSONResponse(error("source_unavailable", "database unavailable"), status_code=503)
+    log.info("analytics_dashboard", extra={"fields": {"user": user.sub, "days": days}})
+    return JSONResponse(out)
+
+
+
+
 routes = [
     Route("/health", health, methods=["GET"]),
     Route("/records/{source}/{id}", get_record, methods=["GET"]),
@@ -365,4 +422,6 @@ routes = [
     Route("/watches/{key}", delete_watch, methods=["DELETE"]),
     Route("/admin/jira", admin_jira, methods=["GET"]),
     Route("/admin/jira/{key}", admin_jira, methods=["POST"]),
+    Route("/analytics/cases", analytics_cases, methods=["POST"]),
+    Route("/analytics/dashboard", analytics_dashboard, methods=["GET"]),
 ]

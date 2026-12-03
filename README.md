@@ -2,7 +2,7 @@
 
 A working demonstration of the design in [docs/Case_Intelligence_Chatbot_TSD_v2.md](docs/Case_Intelligence_Chatbot_TSD_v2.md): a standalone chatbot that investigates support cases across mock ServiceNow, Jira and SharePoint, reached only through MCP servers.
 
-Stack: Next.js + CopilotKit → AG-UI → Deep Agents (LangGraph) → MCP servers → Postgres with row-level security and pgvector. Models: OpenAI `gpt-6.1-terra` (reasoning), `gpt-6-luna` (subagents and the quick answering path), `text-embedding-3-small` (embeddings). Shared contracts: [CONTRACTS.md](CONTRACTS.md).
+Stack: Next.js + CopilotKit → AG-UI → Deep Agents (LangGraph) → MCP servers → Postgres with row-level security and pgvector. Models: OpenAI `gpt-6-luna` for every LLM call (supervisor at high reasoning effort), `text-embedding-3-small` (embeddings). Every LLM call with its model and reasoning effort is listed in [agent/llm_calls.py](agent/llm_calls.py) and at `GET /llm-calls` on the agent. Shared contracts: [CONTRACTS.md](CONTRACTS.md).
 
 ## Parts
 
@@ -41,7 +41,7 @@ npm --prefix web install; npm --prefix web run dev
 
 Open http://localhost:3000, sign in as Alice (support engineer), Bob (L3 engineer) or Carol (team lead), and try `CS0012345`, `CS0013001`, or "What breached SLA last quarter?". Demo controls in the side panel take a source down.
 
-Simple turns (follow-ups about records already found, lookups of named records, exact counts with a clear scope, greetings) take the **quick path** on `gpt-6-luna`: typically 3–10 s instead of about a minute. Case IDs and "why / similar / draft" questions keep the full investigation. Each reply shows its time and path; set `QUICK_PATH=off` in `.env` to always use the full investigation. See CONTRACTS.md §9a.
+Simple turns (follow-ups about records already found, lookups of named records, exact counts with a clear scope, greetings) take the **quick path** (short prompt, medium reasoning effort): typically 3–10 s instead of about a minute. Case IDs and "why / similar / draft" questions keep the full investigation. Each reply shows its time and path; set `QUICK_PATH=off` in `.env` to always use the full investigation. See CONTRACTS.md §9a.
 
 Gate results: `indexer/reports/gates.md`.
 

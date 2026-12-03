@@ -1,7 +1,7 @@
 """Deep Agents graph: supervisor + `researcher` + `data-analyst`, skills, virtual filesystem."""
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 from copilotkit import CopilotKitMiddleware
 from deepagents import (FilesystemPermission, GeneralPurposeSubagentProfile, HarnessProfile,
@@ -14,6 +14,7 @@ from langchain_core.tools import BaseTool
 
 from .config import SKILLS_DIR, Settings
 from .exclusions import ExclusionMiddleware
+from .llm_calls import DATA_ANALYST, QUICK, RESEARCHER, ROUTER, SUPERVISOR
 from .mcp_tools import server_of
 from .middleware import CaseIntelMiddleware, EvidenceMiddleware, SubagentMiddleware
 from .prompts import DATA_ANALYST_PROMPT, RESEARCHER_PROMPT, SUPERVISOR_PROMPT
@@ -21,7 +22,7 @@ from .router import QuickAwareSkillsMiddleware, RouterMiddleware
 from .state import CaseIntelState
 
 AGENT_NAME = "case_intel"
-ANALYST_TOOLS = {"servicenow_aggregate_cases", "history_cross_source_stats"}
+ANALYST_TOOLS = {"servicenow_aggregate_cases", "servicenow_case_trend", "history_cross_source_stats"}
 
 # No general-purpose subagent (only researcher + data-analyst) and no shell `execute` tool.
 _PROFILE = HarnessProfile(
@@ -59,20 +60,20 @@ PERMISSIONS = [FilesystemPermission(operations=["write"], paths=["/skills/**"], 
 def build_agent(
     settings: Settings,
     tools: Sequence[BaseTool],
-    model: BaseChatModel,
-    fast_model: BaseChatModel,
+    models: Mapping[str, BaseChatModel],
     checkpointer: Any = None,
 ):
-    _register_profile(model)
-    _register_profile(fast_model)
+    """`models`: one chat model per LLM call, keyed by the names in llm_calls.py."""
+    for m in models.values():
+        _register_profile(m)
     tools = list(tools)
     research_tools = [t for t in tools if t.name not in ANALYST_TOOLS]
     analyst_tools = [t for t in tools if t.name in ANALYST_TOOLS]
 
-    def sub_middleware() -> list[Any]:
+    def sub_middleware(call: str) -> list[Any]:
         return [
             EvidenceMiddleware(settings.secondary_path),
-            SubagentMiddleware(settings.secondary_path),
+            SubagentMiddleware(settings.secondary_path, call),
             ToolCallLimitMiddleware(run_limit=settings.subagent_tool_call_limit, exit_behavior="continue"),
         ]
 
@@ -84,23 +85,23 @@ def build_agent(
                             "for deep 'why' questions."),
             "system_prompt": RESEARCHER_PROMPT,
             "tools": research_tools,
-            "model": fast_model,
-            "middleware": sub_middleware(),
+            "model": models[RESEARCHER],
+            "middleware": sub_middleware(RESEARCHER),
         },
         {
             "name": "data-analyst",
             "description": "Computes exact counts and rates with aggregation tools only; never estimates from samples.",
             "system_prompt": DATA_ANALYST_PROMPT,
             "tools": analyst_tools,
-            "model": fast_model,
-            "middleware": sub_middleware(),
+            "model": models[DATA_ANALYST],
+            "middleware": sub_middleware(DATA_ANALYST),
         },
     ]
     backend = make_backend()
     middleware = [
         CopilotKitMiddleware(),
         # quick/deep routing: replaces prompt, model and tools for quick turns (router.py)
-        RouterMiddleware(fast_model, enabled=settings.quick_path, max_quick_calls=settings.quick_max_model_calls),
+        RouterMiddleware(models[ROUTER], models[QUICK], enabled=settings.quick_path, max_quick_calls=settings.quick_max_model_calls),
         CaseIntelMiddleware(settings.secondary_path),
         # causes the user ruled out ("not PORT-4821, what else?"), private state (exclusions.py)
         ExclusionMiddleware(),
@@ -111,7 +112,7 @@ def build_agent(
         QuickAwareSkillsMiddleware(backend=backend, sources=["/skills/"]),
     ]
     return create_deep_agent(
-        model=model,
+        model=models[SUPERVISOR],
         tools=tools,
         system_prompt=SUPERVISOR_PROMPT,
         middleware=middleware,

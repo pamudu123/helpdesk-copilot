@@ -10,6 +10,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from .llm_calls import SUPERVISOR, LLMCall, load_llm_calls
+
 AGENT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = AGENT_DIR.parent
 SKILLS_DIR = AGENT_DIR / "skills"
@@ -50,8 +52,6 @@ class Settings:
     database_url: str
     jwt_secret: str
     sources_url: str
-    model: str
-    model_fast: str
     secondary_path: bool
     temperature: float | None
     main_tool_call_limit: int
@@ -65,6 +65,12 @@ class Settings:
     cors_origins: list[str] = field(default_factory=list)
     quick_path: bool = True  # route simple questions to the fast model (router.py)
     quick_max_model_calls: int = 4
+    llm: dict[str, LLMCall] = field(default_factory=load_llm_calls)  # every LLM call (llm_calls.py)
+
+    @property
+    def model(self) -> str:
+        """The supervisor's model (logged with each run)."""
+        return self.llm[SUPERVISOR].model
 
     @staticmethod
     def from_env() -> "Settings":
@@ -74,8 +80,7 @@ class Settings:
             database_url=os.environ.get("DATABASE_URL", "postgresql://postgres@127.0.0.1:54329/app"),
             jwt_secret=os.environ.get("JWT_SECRET") or "dev-secret-change-me-at-least-32-characters-long",
             sources_url=os.environ.get("SOURCES_URL", "http://127.0.0.1:8100").rstrip("/"),
-            model=os.environ.get("MODEL") or "openai:gpt-6.1-terra",
-            model_fast=os.environ.get("MODEL_FAST") or "openai:gpt-6-luna",
+            llm=load_llm_calls(),
             secondary_path=_flag(os.environ.get("SECONDARY_PATH"), True),
             temperature=float(temp) if temp not in (None, "") else None,
             main_tool_call_limit=_int("AGENT_TOOL_CALL_LIMIT", 40),

@@ -23,6 +23,8 @@ import { DraftCard } from "@/components/answer/DraftCard";
 import { LinkBadge, postReview, ReviewButtons, type ReviewFn } from "@/components/answer/EngineeringCard";
 import { Cites, CitedText, evidenceHref, useEvidence } from "@/components/citations";
 import { WatchButton } from "@/components/WatchButton";
+import { DrillChart as DrillChartView, TrendChart as TrendChartView, type DrillChartProps, type TrendChartProps } from "@/components/analytics/DrillChart";
+import { drillCasesParams, drillFilters, drillSpec } from "@/lib/drill";
 import { AGENT_NAME, type Evidence } from "@/lib/types";
 
 const cites = z.array(z.number().int()).describe("Evidence numbers n backing this item (state.evidence[n-1])").default([]);
@@ -133,6 +135,43 @@ export const reviewLinkParams = z.object({
   link_id: z.number().int(),
   decision: z.enum(["confirmed", "rejected"]),
 });
+
+// Analytics (drill-down charts). Same props as the standard Chart plus `drill`.
+const chartSeries = z.array(z.union([z.string(), z.object({ key: z.string(), label: z.string().optional(), color: z.string().optional() })]));
+export const drillChartProps = z.object({
+  chartType: z.enum(["bar", "line", "area", "pie", "donut"]),
+  title: z.string().nullish(),
+  data: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))).describe("One object per category: {<xKey>: category, <series key>: number}"),
+  xKey: z.string(),
+  series: chartSeries.describe("Series keys (count columns of data); pie/donut use one series"),
+  showValueLabels: z.boolean().nullish(),
+  stacked: z.boolean().nullish(),
+  height: z.number().nullish(),
+  layout: z.enum(["horizontal", "vertical"]).nullish().describe("horizontal = horizontal bars (long category names)"),
+  drill: drillSpec.nullish(),
+});
+
+export const trendChartProps = z.object({
+  title: z.string().nullish(),
+  bucket: z.enum(["week", "month"]),
+  points: z
+    .array(
+      z.object({
+        bucket: z.string().describe("Bucket label from servicenow_case_trend (YYYY-MM-DD Monday or YYYY-MM)"),
+        count: z.number(),
+        threshold: z.number().nullable().nullish(),
+        baseline: z.number().nullable().nullish(),
+        spike: z.boolean().nullish(),
+        partial: z.boolean().nullish(),
+      }),
+    )
+    .describe("The tool's buckets, copied exactly"),
+  releases: z.array(z.object({ bucket: z.string(), label: z.string().describe("e.g. 'PORT 8.2.1'") })).nullish(),
+  drill: z.object({ filters: drillFilters.nullish() }).nullish().describe("The filters passed to servicenow_case_trend (without opened_after/opened_before)"),
+  height: z.number().nullish(),
+});
+
+export const ANALYTICS_COMPONENTS = ["DrillChart", "TrendChart"] as const;
 
 // ---------- citation-aware markdown (Text / Markdown overrides) ----------
 
@@ -312,6 +351,14 @@ function CaseCompare(p: Props<typeof caseCompareProps>) {
   return <CaseCompareCard left={p.left} right={p.right} shared={p.shared ?? []} different={p.different ?? []} />;
 }
 
+function DrillChart(p: Props<typeof drillChartProps>) {
+  return <DrillChartView {...(p as DrillChartProps)} />;
+}
+
+function TrendChart(p: Props<typeof trendChartProps>) {
+  return <TrendChartView {...(p as TrendChartProps)} />;
+}
+
 export const CUSTOM_COMPONENTS = [
   "CaseSummary",
   "Timeline",
@@ -346,6 +393,10 @@ export const caseUI = createGenerativeUI({
     reviewLink: {
       description: "Records the user's Confirm/Reject of a cross-system link. Called by IssueCard buttons only.",
       parameters: reviewLinkParams,
+    },
+    drillCases: {
+      description: "Lists the exact cases behind one DrillChart / TrendChart element (user click). Called by those components only.",
+      parameters: drillCasesParams,
     },
   },
   overrides: {
@@ -409,6 +460,18 @@ export const caseUI = createGenerativeUI({
       description:
         "Two cases side by side (product, version, priority, state, symptoms, linked Jira issues, resolution) plus what they share and where they differ. Use for 'compare CSx with CSy'. A case that was not found or is not accessible gets only {number, unavailable: true}; never describe it.",
       props: caseCompareProps,
+    },
+    DrillChart: {
+      component: DrillChart,
+      description:
+        "Use INSTEAD of Chart for numbers from servicenow_aggregate_cases: same props as Chart plus `drill`. Clicking a bar, slice or point lists the exact cases behind it (the app runs the query with the user's access). drill.filters = the exact filters passed to the tool; groupBy = the group_by dimension of xKey; seriesFilters = extra filter per series key (e.g. {\"breached\":{\"sla_breached\":true}}); categoryFilters = filter per renamed category label (e.g. {\"Breached\":{\"sla_breached\":true},\"Met\":{\"sla_breached\":false}}). A series that is a rate gets no drill.",
+      props: drillChartProps,
+    },
+    TrendChart: {
+      component: TrendChart,
+      description:
+        "Counts per week or month from servicenow_case_trend: a line with spikes marked in red, the spike threshold and Jira releases as markers. Copy points (bucket, count, threshold, spike, partial) and releases ({bucket, label}) exactly from the tool. drill.filters = the filters passed to the tool without opened_after/opened_before; clicking a point lists that bucket's cases.",
+      props: trendChartProps,
     },
   },
 });
