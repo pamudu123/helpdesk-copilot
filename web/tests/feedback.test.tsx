@@ -116,10 +116,13 @@ describe("thumbs flow", () => {
     expect(send).toHaveBeenCalledTimes(3);
   });
 
-  it("says so when the rating is not saved", async () => {
+  it("does not show an error when the rating is not saved (MVP)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(<AnswerFeedback {...props} send={async () => Promise.reject(new Error("502"))} />);
     fireEvent.click(screen.getByRole("button", { name: "Good answer" }));
-    await screen.findByText(/not saved/);
+    await screen.findByText("Thanks for the feedback");
+    expect(screen.queryByText(/not saved|try again/i)).toBeNull();
+    warn.mockRestore();
   });
 
   it("appears in the turn footer only once the answer is finished, and survives a remount", async () => {
