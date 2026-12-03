@@ -1,16 +1,16 @@
-"""Quick answering path: route simple turns to the fast model, keep the deep path for the rest.
+"""Quick answering path: route simple turns to a short, cheap procedure; keep the deep path for the rest.
 
 Every turn used to run the full Deep Agents procedure on the main model (skills, subagents and
 the ~35 KB generative-UI guide), so a one-fact follow-up cost almost as much as a case
 investigation. This middleware decides, once per user turn, between two modes:
 
-- quick: the FAST model, a short system prompt with a compact component guide, and only direct
+- quick: the "quick" model (llm_calls.py), a short system prompt with a compact component guide, and only direct
   record reads (get / check_access / one aggregation) plus the answer tools. No skills, no
   subagents, no search, no history index. For follow-ups answerable from records already in
   the conversation, single-record lookups, exact counts with a clear scope, and small talk.
-- deep: unchanged (main model, full prompt, skills, subagents).
+- deep: unchanged (the "supervisor" model, full prompt, skills, subagents).
 
-Routing: cheap rules first (`rule_route`), then a one-word decision from the fast model.
+Routing: cheap rules first (`rule_route`), then a one-word decision from the "router" model.
 Rules: bare case ID, why / root cause / similar / draft, how-to, topic search, cross-source counts
 and (on a first message) counts without a stated period+scope -> deep; greetings, counts with a
 stated period and product/priority/group or a group-by (one aggregate call: chart + table) and
@@ -43,6 +43,7 @@ from langgraph.types import Command
 
 from .context import current_stats
 from .evidence import register_digest
+from .llm_calls import ROUTER as ROUTER_CALL
 from .prompts import QUICK_PROMPT, ROUTER_PROMPT
 from .schemas import tool_name
 from .state import CaseIntelState
@@ -177,9 +178,11 @@ class RouterMiddleware(AgentMiddleware):
     state_schema = CaseIntelState
     tools = [escalate_to_investigation]
 
-    def __init__(self, fast_model: BaseChatModel, *, enabled: bool = True, max_quick_calls: int = 4):
+    def __init__(self, router_model: BaseChatModel, quick_model: BaseChatModel | None = None, *,
+                 enabled: bool = True, max_quick_calls: int = 4):
         super().__init__()
-        self.fast_model = fast_model
+        self.router_model = router_model  # QUICK/DEEP classifier (llm_calls "router")
+        self.quick_model = quick_model or router_model  # quick-path answers (llm_calls "quick")
         self.enabled = enabled
         self.max_quick_calls = max(1, max_quick_calls)
 
@@ -216,16 +219,13 @@ class RouterMiddleware(AgentMiddleware):
         config = {"metadata": {"copilotkit:emit-messages": False, "emit-messages": False,
                                "copilotkit:emit-tool-calls": False}, "tags": ["router", "langsmith:nostream"]}
         try:
-            reply = await self.fast_model.ainvoke([SystemMessage(content=ROUTER_PROMPT), HumanMessage(content=prompt)], config=config)
+            reply = await self.router_model.ainvoke([SystemMessage(content=ROUTER_PROMPT), HumanMessage(content=prompt)], config=config)
         except Exception as exc:  # noqa: BLE001 - routing must never fail a run
             log.warning("router classifier failed (%s); using the deep path", type(exc).__name__)
             return DEEP, "classifier unavailable"
         stats = current_stats()
         if stats is not None:
-            stats.model_calls += 1
-            usage = getattr(reply, "usage_metadata", None) or {}
-            stats.tokens_in += int(usage.get("input_tokens") or 0)
-            stats.tokens_out += int(usage.get("output_tokens") or 0)
+            stats.record_llm(ROUTER_CALL, getattr(reply, "usage_metadata", None))
         decision = parse_decision(text_of(reply.content))
         return (decision, "classifier") if decision else (DEEP, "classifier unclear")
 
@@ -248,7 +248,7 @@ class RouterMiddleware(AgentMiddleware):
         if route.get("mode") != QUICK:
             return await handler(request.override(tools=[t for t in request.tools if tool_name(t) != ESCALATE]))
         tools = [t for t in request.tools if (tool_name(t) or "") in QUICK_TOOLS | ANSWER_TOOLS | {ESCALATE}]
-        return await handler(request.override(model=self.fast_model, tools=tools,
+        return await handler(request.override(model=self.quick_model, tools=tools,
                                               system_message=SystemMessage(content=QUICK_PROMPT)))
 
 

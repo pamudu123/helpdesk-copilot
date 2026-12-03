@@ -57,7 +57,7 @@ def test_live_case_investigation():
         tid = starts[-1]["toolCallId"]
         answer = json.loads("".join(e["delta"] for e in events if e["type"] == "TOOL_CALL_ARGS" and e["toolCallId"] == tid))["answer"]
     print("\n=== LIVE SMOKE ===")
-    print("models:", settings.model, settings.model_fast, "| seconds:", round(time.time() - started, 1))
+    print("models:", {n: (c.model, c.reasoning_effort) for n, c in settings.llm.items()}, "| seconds:", round(time.time() - started, 1))
     print("errors:", [e.get("message", "")[:300] for e in errors])
     print("tool calls:", tool_calls)
     print("usage:", usage)

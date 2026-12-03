@@ -1,13 +1,15 @@
 """Chat model factory.
 
-- `MODEL` / `MODEL_FAST` are `provider:model` strings for `init_chat_model`
-  (defaults `openai:gpt-6.1-terra` / `openai:gpt-6-luna`).
+- Model specs are `provider:model` strings for `init_chat_model`; which model and reasoning
+  effort each call uses is set in `llm_calls.py` (default `openai:gpt-6-luna` everywhere).
 - With `AI_GATEWAY_API_KEY` set (and no direct provider key for that provider) the model is
   reached through the Vercel AI Gateway's OpenAI-compatible endpoint, with the gateway id
-  `<provider>/<model>` (e.g. `openai/gpt-6.1-terra`).
+  `<provider>/<model>` (e.g. `openai/gpt-6-luna`).
 - No key at all: `ModelUnavailable` is raised; the app still starts and `/agent` answers 503
   with a clear message.
 - `MODEL_TEMPERATURE` is passed only when set (reasoning models may reject it).
+- `reasoning_effort` is sent to OpenAI models (directly or through the gateway); other
+  providers get none.
 """
 from __future__ import annotations
 
@@ -45,12 +47,15 @@ def model_route(spec: str) -> str:
     return "none"
 
 
-def make_model(spec: str, temperature: float | None = None, **extra: Any) -> BaseChatModel:
+def make_model(spec: str, temperature: float | None = None, reasoning_effort: str | None = None,
+               **extra: Any) -> BaseChatModel:
     provider, name = split_spec(spec)
     route = model_route(spec)
     kwargs: dict[str, Any] = dict(extra)
     if temperature is not None:
         kwargs["temperature"] = temperature
+    if reasoning_effort and (provider == "openai" or route == "gateway"):
+        kwargs["reasoning_effort"] = reasoning_effort
     if route == "direct":
         return init_chat_model(f"{provider}:{name}", **kwargs)
     if route == "gateway":

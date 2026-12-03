@@ -22,6 +22,7 @@ from langgraph.types import Command
 from .a2ui import check_render_ui
 from .config import HISTORY_SERVER
 from .context import current_stats, current_user
+from .llm_calls import QUICK as QUICK_CALL, SUPERVISOR as SUPERVISOR_CALL
 from .evidence import (RESET, candidate_key, check_answer, check_text, initial_sources_status,
                        parse_tool_payload, payload_error, payload_items, register_digest,
                        to_register_item)
@@ -82,27 +83,35 @@ def _append_system(request: ModelRequest, note: str) -> ModelRequest:
     return request.override(system_message=SystemMessage(content=blocks))
 
 
-def _account_usage(response: Any) -> None:
+def _account_usage(response: Any, call: str) -> None:
+    """Count one model call under its llm_calls.py name, with its tokens."""
     stats = current_stats()
     if stats is None:
         return
-    stats.model_calls += 1
-    result = getattr(response, "result", None) or []
-    for msg in result:
-        usage = getattr(msg, "usage_metadata", None)
-        if usage:
-            stats.tokens_in += int(usage.get("input_tokens") or 0)
-            stats.tokens_out += int(usage.get("output_tokens") or 0)
+    usage: dict[str, int] = {"input_tokens": 0, "output_tokens": 0}
+    for msg in getattr(response, "result", None) or []:
+        u = getattr(msg, "usage_metadata", None)
+        if u:
+            usage["input_tokens"] += int(u.get("input_tokens") or 0)
+            usage["output_tokens"] += int(u.get("output_tokens") or 0)
+    stats.record_llm(call, usage)
+
+
+def _main_call(state: dict[str, Any]) -> str:
+    """The supervisor's model call is the "quick" call on a quick turn (router.py)."""
+    return QUICK_CALL if ((state or {}).get("route") or {}).get("mode") == "quick" else SUPERVISOR_CALL
 
 
 class SubagentMiddleware(AgentMiddleware):
-    """Subagents: hide history tools when the history index is off; count model calls and tokens."""
+    """Subagents: hide history tools when the history index is off; count model calls and tokens
+    under the subagent's llm_calls.py name."""
 
     state_schema = CaseIntelState
 
-    def __init__(self, secondary_path: bool):
+    def __init__(self, secondary_path: bool, call: str):
         super().__init__()
         self.secondary_path = secondary_path
+        self.call = call
 
     @property
     def name(self) -> str:
@@ -112,7 +121,7 @@ class SubagentMiddleware(AgentMiddleware):
         if not history_enabled(request.state or {}, self.secondary_path):
             request = request.override(tools=[t for t in request.tools if server_of(tool_name(t) or "") != HISTORY_SERVER])
         response = await handler(request)
-        _account_usage(response)
+        _account_usage(response, self.call)
         return response
 
 
@@ -316,7 +325,7 @@ class CaseIntelMiddleware(AgentMiddleware):
         note = self._context_note(state, use_history, frontend_present)
         request = _append_system(request.override(tools=tools), note)
         response = await handler(request)
-        _account_usage(response)
+        _account_usage(response, _main_call(state))
         return response
 
     @staticmethod

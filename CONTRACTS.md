@@ -39,11 +39,12 @@ For your own tests create a private database: `uv run --project devdb python dev
 | `SOURCES_URL` | agent, web | `http://127.0.0.1:8100` |
 | `AGENT_URL` | web | `http://127.0.0.1:8000` |
 | `ADMIN_TOKEN` | sources (demo controls), web | `dev-admin-token` |
-| `MODEL` | agent (reasoning and synthesis) | `openai:gpt-6.1-terra` |
-| `MODEL_FAST` | agent (simple lookups, summaries, routing, subagents) | `openai:gpt-6-luna` |
+| `MODEL` | agent (every LLM call: supervisor, router, quick path, subagents; see `agent/llm_calls.py`) | `openai:gpt-6-luna` |
+| `MODEL_<CALL>` | agent (one call's model: `SUPERVISOR`, `ROUTER`, `QUICK`, `RESEARCHER`, `DATA_ANALYST`) | unset (uses `MODEL`) |
+| `REASONING_EFFORT_<CALL>` | agent (one call's reasoning effort; `default` sends none) | supervisor `high`, router `low`, others `medium` |
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `AI_GATEWAY_API_KEY` | agent | unset — user supplies |
 | `SECONDARY_PATH` | agent | `on` |
-| `QUICK_PATH` | agent (route simple turns to `MODEL_FAST`, §9a) | `on` |
+| `QUICK_PATH` | agent (route simple turns to the quick path, §9a) | `on` |
 | `QUICK_MAX_MODEL_CALLS` | agent (quick turn budget before handing over to the deep path) | `4` |
 | `EMBED_MODEL` | indexer, sources | `text-embedding-3-small` (OpenAI, 1536 dims; key `OPENAI_API_KEY`) |
 
@@ -245,8 +246,8 @@ For analytics without a scope the agent calls the frontend tool **`ask_scope`** 
 Decision (user, 2 Dec 2026): simple turns must not pay for the full investigation.
 - Once per user turn the agent picks **quick** or **deep**. Rules first (bare case ID or why / root cause /
   similar / draft / investigate → deep; greetings → quick), then a one-word `QUICK`/`DEEP` call to
-  `MODEL_FAST` (hidden from the chat). Classifier errors or unclear replies → deep.
-- **quick**: `MODEL_FAST`, a short prompt with a compact component guide (the 35 KB generative-UI guide,
+  the "router" model (hidden from the chat). Classifier errors or unclear replies → deep.
+- **quick**: the "quick" model (`agent/llm_calls.py`), a short prompt with a compact component guide (the 35 KB generative-UI guide,
   skills, subagents and filesystem tools are not sent), and only direct reads: `*_get_*`, `*_check_access`,
   `jira_get_issue_links`, `servicenow_aggregate_cases`, `servicenow_sla_risk`, plus the answer tools and `escalate_to_investigation`.
   No keyword search and no history index.

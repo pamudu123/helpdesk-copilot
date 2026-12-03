@@ -69,6 +69,19 @@ class RunStats:
     tool_errors: int = 0
     citations_removed: int = 0
     reads: ReadCache = field(default_factory=ReadCache)
+    llm_calls: dict[str, dict[str, int]] = field(default_factory=dict)  # per call name (llm_calls.py)
+
+    def record_llm(self, name: str, usage: dict | None) -> None:
+        """Count one model call: run totals and the per-call breakdown."""
+        tin = int((usage or {}).get("input_tokens") or 0)
+        tout = int((usage or {}).get("output_tokens") or 0)
+        self.model_calls += 1
+        self.tokens_in += tin
+        self.tokens_out += tout
+        row = self.llm_calls.setdefault(name, {"calls": 0, "tokens_in": 0, "tokens_out": 0})
+        row["calls"] += 1
+        row["tokens_in"] += tin
+        row["tokens_out"] += tout
 
     def elapsed_ms(self) -> int:
         return int((time.perf_counter() - self.started) * 1000)
