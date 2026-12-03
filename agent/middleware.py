@@ -341,7 +341,7 @@ class CaseIntelMiddleware(AgentMiddleware):
         if RENDER_UI in frontend:
             parts.append("Answer format: A2UI. End the turn with exactly ONE `render_ui` call (target \"chat\", a new "
                          "surfaceId) composed per the answer composition rules, ending with `Gaps` then `FollowUp` "
-                         "(greetings and small talk: one `Text` + `FollowUp`, no `Gaps`). "
+                         "(greetings, small talk and clarifying questions: one `Text` + `FollowUp`, no `Gaps`; `Gaps` items only for concrete missing sources/access/truncation, never generic disclaimers). "
                          "Do not call `show_answer` or `ask_scope`; ask for analytics scope with an A2UI `Form`.")
         elif "show_answer" in frontend:
             parts.append("Answer format: `render_ui` is not available in this client — call the frontend tool `show_answer` (once, last).")

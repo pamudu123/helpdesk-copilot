@@ -101,13 +101,16 @@ async def test_search_cases(alice, bob):
     j = await alice.call("servicenow", "search_cases", query="PORT-4821")
     assert ids(j) == ["CS0012345"] and j["items"][0]["fields"]["matched_in"] == ["journal"]
     # Restricted note text is not searchable for Alice
-    assert (await alice.call("servicenow", "search_cases", query="security review"))["total"] == 0
+    # (the relaxed retry may find other visible cases with one of the words, never the restricted note)
+    sec = await alice.call("servicenow", "search_cases", query="security review")
+    assert "CS0012345" not in ids(sec) and ids(sec) == ["CS0013001"]
     assert ids(await bob.call("servicenow", "search_cases", query="security review")) == ["CS0012345"]
     # Filters, empty query, keyword-only (different wording misses)
     f = await bob.call("servicenow", "search_cases", query="", product="billing", state="Resolved")
     assert ids(f) == ["CS0012500"]
-    miss = await alice.call("servicenow", "search_cases", query="logged out idle")
-    assert "CS0012345" not in ids(miss)
+    # No exact match: retried with any of the words, and the note says so
+    loose = await alice.call("servicenow", "search_cases", query="logged out idle")
+    assert "CS0012345" in ids(loose) and "any of these words" in loose["coverage_note"]
     for item in a["items"]:
         assert len(item["excerpt"]) <= 600
         assert set(item) == {"source", "record_type", "id", "title", "url", "updated_at", "excerpt", "fields"}
@@ -165,6 +168,13 @@ async def test_jira_rls(alice, bob):
     assert "SEC-207" not in ids(sa) and "SEC-207" in ids(sb)
     assert ids(await alice.call("jira", "search_issues", text="PORT-4700")) == ["PORT-4700"]
     assert ids(await bob.call("jira", "search_issues", fix_version="8.2.3")) == ["PORT-4821"]
+    # A quoted phrase that is not verbatim in the text falls back to the same words unquoted
+    ph = await alice.call("jira", "search_issues", text='"refresh token idle"')
+    assert ids(ph)[0] == "PORT-4821" and "not as an exact phrase" in ph["coverage_note"]
+    exact = await alice.call("jira", "search_issues", text='"refresh token rejected"')
+    assert ids(exact) == ["PORT-4821"] and not exact.get("coverage_note")
+    # Relaxation never reaches records the user cannot see
+    assert "SEC-207" not in ids(await alice.call("jira", "search_issues", text='"token zzzz"'))
 
     la = await alice.call("jira", "get_issue_links", key="PORT-4821")
     assert ids(la) == ["PORT-4700"] and la["items"][0]["fields"]["relation"] == "PORT-4821 relates to PORT-4700"

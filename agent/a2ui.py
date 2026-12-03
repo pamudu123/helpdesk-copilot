@@ -264,6 +264,24 @@ def _gap_lines(ctx: _Ctx) -> list[str]:
     return lines
 
 
+# Generic disclaimers the model pads Gaps with: they name no source, record or limit that was
+# actually missing, so they are dropped (a Gaps card should only appear when something is missing).
+_BOILERPLATE_GAP = re.compile(
+    r"keyword searches? (can|may|might|could) miss"
+    r"|differently[- ]worded"
+    r"|described with different wording"
+    r"|is still a placeholder"
+    r"|^\s*no (matching )?(records|results|matches|issues|cases|documents)( were)? (found|returned)\b"
+    r"|^\s*(the )?searches? (above )?returned no (matching )?(records|results|matches)"
+    r"|^\s*no (\w+ )?search was run\b",
+    re.IGNORECASE,
+)
+
+
+def _real_gaps(items: list[str]) -> list[str]:
+    return [g for g in items if g.strip() and not _BOILERPLATE_GAP.search(g)]
+
+
 def _not_yet_said(existing: list[str], lines: list[str]) -> list[str]:
     """Skip an access note the model already wrote ("CS0011902 was not found or you do not have access")."""
     out = []
@@ -464,7 +482,7 @@ class RenderChecker:
                 return [{"version": VERSION, "updateDataModel": {"surfaceId": sid, "path": "/" + "/".join(key), "value": value}},
                         _uc(sid, [gaps])]
             return [_uc(sid, [{**gaps, "items": list(add)}])]
-        existing = [str(x) for x in items] if isinstance(items, list) else []
+        existing = _real_gaps([str(x) for x in items]) if isinstance(items, list) else []
         return [_uc(sid, [{**gaps, "items": existing + _not_yet_said(existing, add)}])]
 
     # -- whole op ---------------------------------------------------------------------------------

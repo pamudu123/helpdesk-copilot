@@ -53,7 +53,10 @@ describe("case-intel catalogue", () => {
       if (!(CUSTOM_COMPONENTS as readonly string[]).includes(node.component)) continue;
       covered.add(node.component);
       const { container } = renderNode(node);
-      expect(container.textContent?.length).toBeGreaterThan(0);
+      // an empty Gaps list intentionally renders nothing
+      if (!(node.component === "Gaps" && Array.isArray(node.items) && node.items.length === 0)) {
+        expect(container.textContent?.length).toBeGreaterThan(0);
+      }
       cleanup();
     }
     renderNode({ id: "d", component: "DraftNote", audience: "L3", text: "Escalation for CS0012345" });
@@ -120,9 +123,14 @@ describe("case-intel catalogue", () => {
     expect(links.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("Gaps with no items says No gaps", () => {
+  it("Gaps with no items renders nothing", () => {
     renderNode({ id: "g", component: "Gaps", items: [] });
-    expect(screen.getByText(/No gaps/)).toBeTruthy();
+    expect(screen.queryByTestId("card-gaps")).toBeNull();
+  });
+
+  it("Gaps with items lists them", () => {
+    renderNode({ id: "g", component: "Gaps", items: ["SharePoint did not respond."] });
+    expect(within(screen.getByTestId("card-gaps")).getByText(/SharePoint did not respond/)).toBeTruthy();
   });
 });
 

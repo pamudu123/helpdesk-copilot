@@ -11,6 +11,7 @@ from pydantic import Field
 from ..db import one, rows
 from ..evidence import (ISSUE_KEY_RE, clamp, decode_cursor, envelope, evidence, norm, norm_id,
                         not_found, page)
+from ..fts import pick_query
 from ..runtime import guard, run_tool
 
 SERVER = "jira"
@@ -164,7 +165,11 @@ async def search_issues(
 
     def body(conn: Connection) -> dict[str, Any]:
         filt = (" and " + " and ".join(where)) if where else ""
+        relaxed = None
         if q:
+            exists = (f"select 1 from jira.issue i where ({ISSUE_TSV} @@ websearch_to_tsquery('english', %(q)s) "
+                      f"or i.key = %(qkey)s) {filt} limit 1")
+            params["q"], relaxed = pick_query(conn, q, exists, params)
             sql = f"""
             with tq as (select websearch_to_tsquery('english', %(q)s) as q),
             hits as (
@@ -183,9 +188,9 @@ async def search_issues(
         rs = rows(conn, sql, params)
         total = int(rs[0]["total"]) if rs else (0 if off == 0 else None)
         rs, nxt = page(rs, off, lim)
-        note = None
+        note = relaxed
         if q and total == 0:
-            note = "No keyword matches; try synonyms or broader terms."
+            note = "No keyword matches, also with the words unquoted or any one of them."
         return envelope([issue_evidence(r) for r in rs], total, nxt, note)
 
     return await run_tool(SERVER, "search_issues", body)

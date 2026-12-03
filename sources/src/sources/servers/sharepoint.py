@@ -10,6 +10,7 @@ from pydantic import Field
 
 from ..db import one, rows
 from ..evidence import clamp, decode_cursor, envelope, evidence, norm, norm_id, not_found, page
+from ..fts import pick_query
 from ..runtime import guard, run_tool
 
 SERVER = "sharepoint"
@@ -73,7 +74,10 @@ async def search_documents(
 
     def body(conn: Connection) -> dict[str, Any]:
         filt = (" and " + " and ".join(where)) if where else ""
+        relaxed = None
         if q:
+            exists = f"select 1 from sharepoint.document d where {DOC_TSV} @@ websearch_to_tsquery('english', %(q)s) {filt} limit 1"
+            params["q"], relaxed = pick_query(conn, q, exists, params)
             sql = f"""
             with tq as (select websearch_to_tsquery('english', %(q)s) as q),
             hits as (
@@ -90,7 +94,7 @@ async def search_documents(
         rs = rows(conn, sql, params)
         total = int(rs[0]["total"]) if rs else (0 if off == 0 else None)
         rs, nxt = page(rs, off, lim)
-        note = "No keyword matches; try synonyms or broader terms." if q and total == 0 else None
+        note = "No keyword matches, also with the words unquoted or any one of them; try synonyms." if q and total == 0 else relaxed
         return envelope([doc_evidence(r) for r in rs], total, nxt, note)
 
     return await run_tool(SERVER, "search_documents", body)
